@@ -2440,6 +2440,7 @@ function GgufAdvancedSettings({
   focusParallelSlots,
   engramSource,
   served,
+  extraArgsHydrating,
 }: {
   config: PerModelConfig;
   update: (patch: Partial<PerModelConfig>) => void;
@@ -2457,6 +2458,7 @@ function GgufAdvancedSettings({
   onExtraArgsLoadableChange: (loadable: boolean) => void;
   draftKey: string;
   focusParallelSlots: boolean;
+  extraArgsHydrating: boolean;
   /** Null unless this page is the loaded model. */
   served: {
     kvCacheDtype: string | null;
@@ -2468,6 +2470,14 @@ function GgufAdvancedSettings({
   const t = useT();
   const batchAdviceId = useId();
   const ubatchAdviceId = useId();
+  const [diskCacheSupported, setDiskCacheSupported] = useState(false);
+  useEffect(() => {
+    let active = true;
+    loadLlamaFlagCatalog().then((catalog) => {
+      if (active) setDiskCacheSupported(Boolean(catalog?.probeOk && catalog.flags["--slot-save-auto"]));
+    });
+    return () => { active = false; };
+  }, []);
   const llamaBackend = useLlamaCppBackend();
   // llama-server asserts batch >= 2 and >= slot count, so the loader raises it to max(slots, 2).
   const batchFloor = Math.max(2, config.nParallel ?? 2);
@@ -2794,6 +2804,24 @@ function GgufAdvancedSettings({
       {!isDiffusion && (
         <AdvancedGroup title={t("modelConfigPage.groups.server")}>
           <LoadModeRow config={config} update={update} />
+
+          <div className={ROW_CLASS}>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className={LABEL_CLASS}>{t("modelConfigPage.batch.diskPromptCache")}</span>
+              <InfoHint>{t("modelConfigPage.batch.diskPromptCacheHint")}</InfoHint>
+            </div>
+            <Switch
+              className="shrink-0"
+              aria-label={t("modelConfigPage.batch.diskPromptCache")}
+              disabled={!diskCacheSupported || extraArgsHydrating}
+              checked={config.llamaExtraArgs?.includes("--slot-save-auto") ?? false}
+              onCheckedChange={(checked) => {
+                const args = (config.llamaExtraArgs ?? []).filter((arg) => arg !== "--slot-save-auto");
+                if (checked) args.push("--slot-save-auto");
+                update({ llamaExtraArgs: args.length ? args : null });
+              }}
+            />
+          </div>
 
           <div className={ROW_CLASS}>
             <div className="flex min-w-0 items-center gap-1.5">
@@ -5092,6 +5120,7 @@ export function ModelConfigPage({
               <GgufAdvancedSettings
                 config={config}
                 update={update}
+                extraArgsHydrating={extraArgsHydrating}
                 showDraftTokens={showDraftTokens}
                 showSpecDraftCacheDtype={showSpecDraftCacheDtype}
                 speculativeFallback={speculativeFallback}

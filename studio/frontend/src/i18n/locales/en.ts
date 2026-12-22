@@ -8605,6 +8605,8 @@ export const en = {
       microBatchExceeds: "Micro-batch is larger than the batch size, so llama.cpp will run at {effective}. Raise the batch size to use {requested}.",
       ggufCacheRamHint: "Host memory in MiB for caching prompt state evicted from a slot (--cache-ram), so a returning conversation is not re-processed. Leave blank for the default ({default}); 0 disables it and -1 lifts the limit.",
       ggufCacheRamAria: "Host prompt cache size in MiB",
+      diskPromptCache: "Disk prompt cache",
+      diskPromptCacheHint: "Save and restore prompt state across requests and restarts. Stored on disk, limited to 4096 MiB by default; old snapshots are evicted. Applies to this model after reload.",
     },
     parallel: {
       ggufHint: "Decode slots (--parallel) for concurrent requests. Leave blank for the server default. More slots share the context pool and use more VRAM.",

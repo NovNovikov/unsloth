@@ -272,6 +272,8 @@ def _llama_install_root(binary: Optional[str]) -> Optional[Path]:
 
 def _source_build_status(binary: str, *, force_refresh: bool) -> Optional[dict]:
     """Update status for a markerless (source-build) install: offer the official prebuilt when one exists for this host and is newer. None -> caller falls through to the no-marker default (unsupported)."""
+    if any((parent / ".git").exists() for parent in Path(binary).resolve().parents):
+        return None
     res = _resolve_prebuilt_for_host(force_refresh = force_refresh)
     if not res or not res.get("prebuilt_available"):
         return None

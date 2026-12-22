@@ -76,7 +76,7 @@ import { loadKeepAwake, updateKeepAwake } from "../api/keep-awake";
 import { loadTrayIconVisible, updateTrayIconVisible } from "../api/tray-icon";
 import { loadHideFromDock, updateHideFromDock } from "../api/hide-from-dock";
 import { loadLaunchAtLogin, updateLaunchAtLogin } from "../api/launch-at-login";
-import { useIsAccountOwner } from "@/features/auth";
+import { authFetch, useIsAccountOwner } from "@/features/auth";
 import {
   LIBRARY_CHATS_PREFS_STORAGE_KEY,
   LIBRARY_SETTINGS_STORAGE_KEY,
@@ -276,6 +276,22 @@ export function GeneralTab() {
   const [draftToken, setDraftToken] = useState(hfToken ?? "");
   const [showToken, setShowToken] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [forkCheckMessage, setForkCheckMessage] = useState("");
+  const [forkChecking, setForkChecking] = useState(false);
+  const checkFork = async () => {
+    setForkChecking(true);
+    setForkCheckMessage("");
+    try {
+      const response = await authFetch("/api/settings/llama-fork/check", { method: "POST" });
+      if (!response.ok) throw new Error("check failed");
+      const result = await response.json() as { installed: string; latest: string; update_available: boolean };
+      setForkCheckMessage(result.update_available
+        ? `NovNovikov/llama.cpp: ${result.installed} → ${result.latest}`
+        : `NovNovikov/llama.cpp: ${result.installed} ✓`);
+    } catch {
+      setForkCheckMessage("Не удалось проверить ветку NovNovikov/llama.cpp");
+    } finally { setForkChecking(false); }
+  };
   const [uploadLimit, setUploadLimit] = useState<UploadLimitSettings | null>(
     null,
   );
@@ -674,6 +690,13 @@ export function GeneralTab() {
         )}
       </StudioVersionSection>
 
+      <SettingsSection title="NovNovikov/llama.cpp">
+        <SettingsRow label="Обновления llama.cpp" description="Проверить коммит ветки unsloth/llama-b13171" below={forkCheckMessage || undefined}>
+          <Button variant="outline" size="sm" disabled={forkChecking} onClick={() => void checkFork()}>
+            Проверить
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
       <SettingsSection title={t("settings.general.display.title")}>
         <SettingsRow
           label={t("settings.appearance.language.label")}

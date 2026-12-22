@@ -7,6 +7,7 @@ import asyncio
 import functools
 import hashlib
 import re
+import subprocess
 import threading
 import time
 from contextvars import ContextVar
@@ -1681,6 +1682,19 @@ async def purge_caches_endpoint(
             log = logger,
         ) from exc
     return CachePurgeResponse(**result)
+
+
+@_owner_settings_router.post("/llama-fork/check")
+def check_llama_fork(current_subject: str = Depends(get_current_subject)):
+    from utils.llama_fork_settings import fork_status
+    from utils.llama_cpp_update import _find_binary
+    binary = _find_binary()
+    if not binary:
+        raise HTTPException(status_code = 404, detail = "llama-server not found")
+    try:
+        return fork_status(binary)
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+        raise HTTPException(status_code = 503, detail = str(exc)) from exc
 
 
 @_owner_settings_router.get("/llama-cpp-path", response_model = LlamaCppPathResponse)

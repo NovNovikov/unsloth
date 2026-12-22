@@ -54137,6 +54137,15 @@ class LlamaCppBackend:
                         _tsb_env = _tensor_split_share_buffers_env(_spawn_argv, _attempt_env)
                         if _tsb_env is not None:
                             _attempt_env = _tsb_env
+                        from utils.llama_fork_settings import cache_arguments
+                        _fork_cache_args = cache_arguments(_spawn_argv[0], _spawn_argv)
+                        if _fork_cache_args:
+                            if "--slot-save-path" in _spawn_argv:
+                                _slot_index = _spawn_argv.index("--slot-save-path")
+                                _spawn_argv = [*_spawn_argv[:_slot_index], *_spawn_argv[_slot_index + 2:]]
+                            self._slot_save_dir = None
+                            self._slot_save_binary = None
+                            _spawn_argv = [*_spawn_argv, *_fork_cache_args]
                         logger.info(
                             f"Starting llama-server: {' '.join(self._redacted_cmd_for_log(_spawn_argv))}"
                         )
