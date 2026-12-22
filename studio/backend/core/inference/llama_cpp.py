@@ -408,6 +408,12 @@ def _fit_context(messages, **kwargs):
                     health["degraded"] = _archive_is_degraded()
                 return health["degraded"]
 
+            # A rolling boundary must remain rolling while a degraded archive
+            # prevents checkpoint resets. Treating it as a checkpoint replay
+            # would suppress recall and corrupt its provenance.
+            if not sticky_is_checkpoint and int(kwargs.get("sticky_dropped") or 0) > 0:
+                return _fit_rolling_remembered(messages, kwargs)
+
             fitted, truncation = checkpoint.fit_checkpoint_context(
                 messages,
                 can_reset = lambda: not _is_degraded(),
@@ -2622,7 +2628,7 @@ def _sticky_compaction_details(
             effective_checkpoint = _request_uses_checkpoint(context_policy)
             if recorded_checkpoint and not effective_checkpoint:
                 return 0, False, False
-            if not recorded_checkpoint and effective_checkpoint and can_reset:
+            if not recorded_checkpoint and effective_checkpoint and can_reset and not _archive_write_failed():
                 return 0, False, False
             # Changing the extra trim has to change something. Phase one of
             # `fit_rolling_context` re-applies this count before anything else and stops
