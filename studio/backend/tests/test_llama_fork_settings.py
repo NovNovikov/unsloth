@@ -18,14 +18,23 @@ class ForkSettingsTest(unittest.TestCase):
                     run.return_value.stdout = "--slot-save-auto"
                     args = settings.cache_arguments(server, ["--slot-save-auto"])
                     custom = settings.cache_arguments(server, ["--slot-save-auto", "--slot-save-max-mb", "2048"])
-                self.assertEqual(args, ["--slot-save-path", str(root / "cache" / "llama-fork-disk-cache"), "--slot-save-max-mb", "4096"])
-                self.assertEqual(custom, args[:2])
+                self.assertEqual(args, ["--slot-save-path", str(root / "cache" / "llama-fork-disk-cache"), "--slot-save-max-mb", "10000", "--slot-save-incremental", "--slot-save-idle-seconds", "15"])
+                self.assertEqual(custom, args[:2] + args[4:])
                 self.assertTrue(Path(args[1]).is_dir())
                 with patch.object(settings.subprocess, "run") as run:
                     run.return_value.returncode = 0
                     run.return_value.stdout = "ordinary server"
                     with self.assertRaises(RuntimeError):
                         settings.cache_arguments(server, ["--slot-save-auto"])
+
+    def test_launcher_defaults_and_explicit_opt_out(self):
+        args, enabled = settings.prepare_launch(["server", "--cache-ram", "8192"], True, False)
+        self.assertTrue(enabled)
+        self.assertEqual(args, ["server", "--cache-ram", "0", "--ctx-checkpoints", "3", "--no-cache-idle-slots", "--slot-save-auto"])
+        args, enabled = settings.prepare_launch(["server", "--cache-ram", "512", "--no-slot-save-auto", "--slot-save-incremental", "--slot-save-idle-seconds", "15"], True, True)
+        self.assertFalse(enabled)
+        self.assertEqual(args, ["server", "--cache-ram", "512", "--ctx-checkpoints", "3", "--no-cache-idle-slots"])
+        self.assertEqual(settings.prepare_launch(["server", "--no-slot-save-auto"], False, False), (["server"], False))
 
     def test_compares_compiled_commit_with_branch(self):
         with patch.object(settings.subprocess, "run") as run:

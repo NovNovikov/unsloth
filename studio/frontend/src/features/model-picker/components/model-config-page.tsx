@@ -15,6 +15,7 @@ import { InferenceEnginePicker } from "./inference-engines";
 import { engineForModel, ggufOnManagedEngine, isGgufEngine } from "@/lib/managed-engine";
 import { looksLikeLocalPath } from "@/lib/local-path";
 import { modelDisplayName } from "../model-config/model-identity";
+import { diskCacheLimit, withDiskCacheLimit } from "../model-config/disk-cache-args";
 import {
   cachedStagedDims,
   rememberStagedDims,
@@ -2814,10 +2815,10 @@ function GgufAdvancedSettings({
               className="shrink-0"
               aria-label={t("modelConfigPage.batch.diskPromptCache")}
               disabled={!diskCacheSupported || extraArgsHydrating}
-              checked={config.llamaExtraArgs?.includes("--slot-save-auto") ?? false}
+              checked={diskCacheSupported && !config.llamaExtraArgs?.includes("--no-slot-save-auto")}
               onCheckedChange={(checked) => {
-                const args = (config.llamaExtraArgs ?? []).filter((arg) => arg !== "--slot-save-auto");
-                if (checked) args.push("--slot-save-auto");
+                const args = (config.llamaExtraArgs ?? []).filter((arg) => arg !== "--slot-save-auto" && arg !== "--no-slot-save-auto");
+                if (!checked) args.push("--no-slot-save-auto");
                 update({ llamaExtraArgs: args.length ? args : null });
               }}
             />
@@ -2825,9 +2826,35 @@ function GgufAdvancedSettings({
 
           <div className={ROW_CLASS}>
             <div className="flex min-w-0 items-center gap-1.5">
+              <span className={LABEL_CLASS}>{t("modelConfigPage.batch.diskPromptCacheLimit")}</span>
+              <InfoHint>{t("modelConfigPage.batch.diskPromptCacheLimitHint")}</InfoHint>
+            </div>
+            <input
+              type="number"
+              min={0}
+              max={2147483647}
+              step={1}
+              value={diskCacheLimit(config.llamaExtraArgs) ?? ""}
+              placeholder="10000"
+              disabled={!diskCacheSupported || extraArgsHydrating || config.llamaExtraArgs?.includes("--no-slot-save-auto")}
+              onChange={(event) => {
+                const raw = event.target.value;
+                if (raw === "") {
+                  update({ llamaExtraArgs: withDiskCacheLimit(config.llamaExtraArgs, null) });
+                } else if (/^\d+$/.test(raw)) {
+                  update({ llamaExtraArgs: withDiskCacheLimit(config.llamaExtraArgs, Math.min(2147483647, Number(raw))) });
+                }
+              }}
+              aria-label={t("modelConfigPage.batch.diskPromptCacheLimit")}
+              className={NUMBER_INPUT_CLASS}
+            />
+          </div>
+
+          <div className={ROW_CLASS}>
+            <div className="flex min-w-0 items-center gap-1.5">
               <span className={LABEL_CLASS}>{t("modelConfigPage.checkpoints.label")}</span>
               <InfoHint>
-                {t("modelConfigPage.checkpoints.hint", { default: CTX_CHECKPOINTS_LLAMA_DEFAULT })}
+                {t("modelConfigPage.checkpoints.hint", { default: 3 })}
               </InfoHint>
             </div>
             <input
@@ -2836,7 +2863,7 @@ function GgufAdvancedSettings({
               max={CTX_CHECKPOINTS_MAX}
               step={1}
               value={config.ctxCheckpoints ?? ""}
-              placeholder={t("modelConfigPage.common.autoPlaceholder")}
+              placeholder="3"
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === "") {
@@ -2862,7 +2889,7 @@ function GgufAdvancedSettings({
             <div className="flex min-w-0 items-center gap-1.5">
               <span className={LABEL_CLASS}>{t("modelConfigPage.batch.cacheRam")}</span>
               <InfoHint>
-                {t("modelConfigPage.batch.ggufCacheRamHint", { default: CACHE_RAM_LLAMA_DEFAULT })}
+                {t("modelConfigPage.batch.ggufCacheRamHint", { default: 0 })}
               </InfoHint>
             </div>
             <input
@@ -2871,7 +2898,7 @@ function GgufAdvancedSettings({
               max={CACHE_RAM_MAX}
               step={1}
               value={config.cacheRam ?? ""}
-              placeholder={t("modelConfigPage.common.autoPlaceholder")}
+              placeholder="0"
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === "") {

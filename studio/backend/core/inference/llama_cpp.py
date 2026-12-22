@@ -54137,8 +54137,14 @@ class LlamaCppBackend:
                         _tsb_env = _tensor_split_share_buffers_env(_spawn_argv, _attempt_env)
                         if _tsb_env is not None:
                             _attempt_env = _tsb_env
-                        from utils.llama_fork_settings import cache_arguments
-                        _fork_cache_args = cache_arguments(_spawn_argv[0], _spawn_argv)
+                        from utils.llama_fork_settings import cache_arguments, prepare_launch
+                        _spawn_argv, _fork_enabled = prepare_launch(
+                            _spawn_argv,
+                            "--slot-save-auto" in (server_caps.get("flags") or {}),
+                            cache_ram is not None or _extra_args_set_any_flag(extra_args, {"--cache-ram", "-cram"}),
+                            ctx_checkpoints is not None or _extra_args_set_any_flag(extra_args, {"--ctx-checkpoints", "-ctxcp"}),
+                        )
+                        _fork_cache_args = cache_arguments(_spawn_argv[0], _spawn_argv) if _fork_enabled else []
                         if _fork_cache_args:
                             if "--slot-save-path" in _spawn_argv:
                                 _slot_index = _spawn_argv.index("--slot-save-path")
@@ -54149,11 +54155,11 @@ class LlamaCppBackend:
                         logger.info(
                             f"Starting llama-server: {' '.join(self._redacted_cmd_for_log(_spawn_argv))}"
                         )
-                        _last_spawn_cmd = list(run_cmd)
-                        _last_spawn_env = (list(run_cmd), dict(_attempt_env))
+                        _last_spawn_cmd = list(_spawn_argv)
+                        _last_spawn_env = (list(_spawn_argv), dict(_attempt_env))
                         # Read the spawned argv, not the intent, so every emitter is covered.
                         self._idle_slot_clearing_active = _idle_slot_clearing_active(
-                            run_cmd,
+                            _spawn_argv,
                             supports_cache_ram = bool(server_caps.get("supports_cache_ram")),
                         )
                         # Check and publish under one lock, across Popen only, never the wait.
