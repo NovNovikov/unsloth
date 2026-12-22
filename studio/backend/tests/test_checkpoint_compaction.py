@@ -2754,6 +2754,7 @@ def test_a_request_that_cannot_reset_still_replays_its_rolling_boundary(monkeypa
     ]
     _stub_studio_db(monkeypatch, stored)
     monkeypatch.setattr(checkpoint, "CONTEXT_POLICY", "checkpoint")
+    monkeypatch.setattr(llama_cpp, "_archive_write_failed", lambda: False)
 
     assert (
         llama_cpp._sticky_compaction_boundary("t1", can_reset = False) == 6
@@ -2770,6 +2771,41 @@ def test_a_request_that_cannot_reset_still_replays_its_rolling_boundary(monkeypa
     monkeypatch.setattr(checkpoint, "CONTEXT_POLICY", "rolling")
     assert llama_cpp._sticky_compaction_boundary("t1", can_reset = False) == 0
     assert llama_cpp._sticky_compaction_boundary("t1", can_reset = True) == 0
+
+
+def test_degraded_archive_replays_existing_rolling_boundary(monkeypatch):
+    from core.inference import checkpoint, llama_cpp
+
+    stored = [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "a", "metadata": {"custom": {
+            "contextTruncation": {"fits": True, "boundary_messages": 6}
+        }}},
+    ]
+    _stub_studio_db(monkeypatch, stored)
+    monkeypatch.setattr(checkpoint, "CONTEXT_POLICY", "checkpoint")
+    monkeypatch.setattr(llama_cpp, "_archive_is_degraded", lambda: True)
+    monkeypatch.setattr(llama_cpp, "_archive_write_failed", lambda: True)
+    depth, is_checkpoint, manual = llama_cpp._sticky_compaction_details("t1", can_reset = True)
+    assert (depth, is_checkpoint, manual) == (6, False, False)
+
+    def unexpected_checkpoint(*args, **kwargs):
+        pytest.fail("a rolling boundary must not be interpreted as a checkpoint")
+
+    monkeypatch.setattr(checkpoint, "fit_checkpoint_context", unexpected_checkpoint)
+    messages = _thread(pad = 12, chars = 400) + [{"role": "user", "content": "continue"}]
+    _, truncation = llama_cpp._fit_context(
+        messages, context_length = 1200, max_tokens = 200,
+        count_tokens = count, can_reset = True, sticky_dropped = depth,
+        sticky_is_checkpoint = False, context_policy = "checkpoint",
+    )
+    assert truncation["fits"] is True
+    assert not truncation.get("checkpoint")
+    _, expected = llama_cpp.fit_rolling_context(
+        messages, context_length = 1200, max_tokens = 200,
+        count_tokens = count, sticky_dropped = depth,
+    )
+    assert truncation["dropped_messages"] == expected["dropped_messages"]
 
 
 def test_a_rolling_boundary_never_reaches_the_checkpoint_replay(monkeypatch):
