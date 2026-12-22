@@ -271,6 +271,8 @@ def _llama_install_root(binary: Optional[str]) -> Optional[Path]:
 
 
 def _source_build_status(binary: str, *, force_refresh: bool) -> Optional[dict]:
+    if any((parent / ".git").exists() for parent in Path(binary).resolve().parents):
+        return None
     res = _resolve_prebuilt_for_host(force_refresh = force_refresh)
     if not res or not res.get("prebuilt_available"):
         return None
