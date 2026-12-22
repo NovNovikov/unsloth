@@ -34,6 +34,9 @@ class ForkSettingsTest(unittest.TestCase):
         args, enabled = settings.prepare_launch(["server", "--cache-ram", "512", "--no-slot-save-auto", "--slot-save-incremental", "--slot-save-idle-seconds", "15"], True, True)
         self.assertFalse(enabled)
         self.assertEqual(args, ["server", "--cache-ram", "512", "--ctx-checkpoints", "3", "--no-cache-idle-slots"])
+        args, enabled = settings.prepare_launch(["server", "--cache-ram", "512", "--ctx-checkpoints", "7"], True, True, True)
+        self.assertEqual(args, ["server", "--cache-ram", "512", "--ctx-checkpoints", "7", "--no-cache-idle-slots", "--slot-save-auto"])
+        self.assertTrue(enabled)
         self.assertEqual(settings.prepare_launch(["server", "--no-slot-save-auto"], False, False), (["server"], False))
 
     def test_compares_compiled_commit_with_branch(self):
