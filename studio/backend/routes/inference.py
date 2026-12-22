@@ -27943,6 +27943,9 @@ async def get_llama_flags(
         flags = {}
         switch_flags = []
         probe_ok = False
+    if "--slot-save-auto" in flags:
+        flags["--no-slot-save-auto"] = "Disable the Studio disk prompt cache for this model"
+        switch_flags.append("--no-slot-save-auto")
     return LlamaFlagCatalogResponse(
         flags = {str(k): str(v) for k, v in flags.items()},
         managed = sorted_managed_flags(),
