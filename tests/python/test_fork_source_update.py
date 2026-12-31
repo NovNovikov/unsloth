@@ -37,6 +37,12 @@ def checkout(tmp_path, monkeypatch):
     latest = git(remote, "rev-parse", "HEAD")
     monkeypatch.setattr(updater, "FORK_URL", str(remote))
     monkeypatch.setattr(updater, "FORK_REMOTES", {str(remote)})
+    monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path / "studio"))
+    monkeypatch.delenv("UNSLOTH_NO_TORCH", raising=False)
+    monkeypatch.delenv("UNSLOTH_TORCH_UPGRADE", raising=False)
+    monkeypatch.delenv("UNSLOTH_LOCAL_LLAMA_CPP_DIR", raising=False)
+    monkeypatch.delenv("UNSLOTH_STUDIO_STAGE_ROOT", raising=False)
+    monkeypatch.delenv("UNSLOTH_HOME", raising=False)
     return remote, work, initial, latest
 
 
@@ -58,8 +64,8 @@ def test_fast_forward_rebuilds_pinned_commit_then_retries_same_revision(checkout
     updater.update(work, ["--no-torch"])
     updater.update(work)
     assert len(builds) == 2
-    assert builds[0][-2:] == ["--local", "--no-torch"]
-    assert builds[1][-1] == "--local"
+    assert builds[0][-3:] == ["--local", "--no-torch", "--skip-autostart"]
+    assert builds[1][-2:] == ["--local", "--skip-autostart"]
 
 
 @pytest.mark.parametrize("reason", ["dirty", "untracked", "wrong_origin", "branch", "ahead"])
@@ -135,8 +141,9 @@ def test_windows_update_uses_local_powershell_installer(checkout, monkeypatch):
     monkeypatch.setattr(subprocess, "run", run)
     updater.update(work, ["--with-llama-cpp-dir", "L:\\models\\llama.cpp"])
     assert builds[0][1:] == [
-        "-NoProfile", "-File", str(work / "install.ps1"), "--local",
-        "--with-llama-cpp-dir", "L:\\models\\llama.cpp",
+        "-NoProfile", "-ExecutionPolicy", "RemoteSigned",
+        "-File", str(work / "install.ps1"), "--local",
+        "--with-llama-cpp-dir", "L:\\models\\llama.cpp", "--skip-autostart",
     ]
 
 
@@ -167,3 +174,132 @@ def test_shell_source_installer_refuses_nonlocal_before_setup():
     )
     assert result.returncode == 2
     assert "source-only" in result.stdout
+
+@pytest.mark.parametrize("manifest,marker,explicit,expected", [
+    ('{"no_torch":true}', False, {}, True),
+    ('{"no_torch":false}', True, {}, False),
+    ('{}', True, {}, True),
+    ('broken', True, {}, True),
+    ('{"no_torch":true}', False, {"UNSLOTH_NO_TORCH":"0"}, False),
+    ('{"no_torch":true}', False, {"UNSLOTH_TORCH_UPGRADE":"1"}, False),
+    ('{"no_torch":false}', False, {"UNSLOTH_NO_TORCH":"1"}, False), # installer reads env
+])
+def test_existing_install_mode_is_preserved_in_actual_invocation(
+    checkout, monkeypatch, manifest, marker, explicit, expected
+):
+    import os
+
+    _, work, _, latest = checkout
+    home = Path(os.environ["UNSLOTH_STUDIO_HOME"])
+    venv = home / "unsloth_studio"
+    venv.mkdir(parents=True)
+    (venv / "unsloth_install_manifest.json").write_text(manifest)
+    if marker:
+        (venv / ".unsloth-no-torch").touch()
+    for key, value in explicit.items():
+        monkeypatch.setenv(key, value)
+    real = subprocess.run
+    builds = []
+
+    def run(argv, **kwargs):
+        if argv[0] == "git":
+            return real(argv, **kwargs)
+        builds.append(argv)
+        assert all(os.environ[k] == v for k, v in explicit.items())
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    updater.update(work)
+    assert ("--no-torch" in builds[0]) is expected
+    assert "--skip-autostart" in builds[0]
+
+
+def test_install_home_priorities_resolve_against_installer_checkout(tmp_path):
+    root = tmp_path / "checkout"
+    root.mkdir()
+    assert updater._install_home(root, {
+        "UNSLOTH_STUDIO_HOME": "isolated",
+        "STUDIO_HOME": "other", "UNSLOTH_HOME": "third",
+    }) == root / "isolated"
+    assert updater._install_home(root, {"STUDIO_HOME": "custom"}) == root / "custom"
+    assert updater._install_home(root, {"UNSLOTH_HOME": "custom"}) == root / "custom" / "studio"
+    assert updater._install_home(root, {"HOME": str(tmp_path)}) == tmp_path / ".unsloth" / "studio"
+
+def test_readme_primary_install_and_examples_never_select_official_studio():
+    readme = (ROOT / "README.md").read_text()
+    primary = readme.split("## ⚡ Get started", 1)[1].split("#### Community:", 1)[0]
+    assert "git clone --branch main https://github.com/NovNovikov/unsloth.git" in primary
+    assert "py -3 .\\update_fork.py" in primary
+    assert "python3 ./update_fork.py" in primary
+    assert "install.ps1 --local" in primary
+    assert "install.sh --local" in primary
+    assert "https://unsloth.ai/install.ps1" not in readme
+    assert "https://unsloth.ai/install.sh" not in readme
+    assert "unslothai/unsloth/releases/latest/download/" not in readme
+    assert "install.ps1 --local --no-torch" in readme
+    assert "install.sh --local --no-torch" in readme
+
+
+def test_native_updater_plugin_is_not_exposed_in_the_source_variant():
+    import json
+
+    native = ROOT / "studio" / "src-tauri"
+    capability = json.loads((native / "capabilities" / "default.json").read_text())
+    assert not any(isinstance(p, str) and p.startswith("updater:") for p in capability["permissions"])
+    assert "tauri_plugin_updater::Builder" not in (native / "src" / "main.rs").read_text()
+    helper = (native / "src" / "debian_update.rs").read_text().split("pub(crate) fn run_installer()", 1)[1]
+    assert helper.index("require_packaged_update_channel()?") < helper.index("read_package(")
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_existing_engine_is_kept_in_the_real_installer_recipe(checkout, monkeypatch, linked):
+    import os
+
+    _, work, _, latest = checkout
+    managed = Path(os.environ["UNSLOTH_STUDIO_HOME"]) / "llama.cpp"
+    if linked:
+        target = work.parent / "custom engine"
+        managed.parent.mkdir(parents=True)
+        managed.symlink_to(target, target_is_directory=True)
+    else:
+        target = managed
+    target.mkdir(parents=True)
+    exe = target / "llama-server"
+    exe.write_text("test")
+    exe.chmod(0o755)
+    real = subprocess.run
+    builds = []
+
+    def run(argv, **kwargs):
+        if argv[0] == "git":
+            return real(argv, **kwargs)
+        builds.append(argv)
+        assert kwargs["cwd"] == work
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    updater.update(work)
+    i = builds[0].index("--with-llama-cpp-dir")
+    assert builds[0][i + 1] == str(target.resolve())
+    assert exe.read_text() == "test"
+    if linked:
+        assert managed.is_symlink()
+
+
+def test_broken_engine_link_does_not_update_or_install(checkout):
+    import os
+
+    _, work, initial, _ = checkout
+    managed = Path(os.environ["UNSLOTH_STUDIO_HOME"]) / "llama.cpp"
+    managed.parent.mkdir(parents=True)
+    managed.symlink_to(work.parent / "missing", target_is_directory=True)
+    with pytest.raises(updater.UpdateRefused, match="link"):
+        updater.update(work)
+    assert managed.is_symlink()
+    assert git(work, "rev-parse", "HEAD") == initial
+
+@pytest.mark.parametrize("arg", ["--tauri", "--shortcuts-only"])
+def test_source_update_cannot_skip_rebuild(checkout, arg):
+    _, work, initial, _ = checkout
+    with pytest.raises(updater.UpdateRefused, match="rebuild"):
+        updater.update(work, [arg])
+    assert git(work, "rev-parse", "HEAD") == initial

@@ -2,6 +2,7 @@
 """Fast-forward this clean NovNovikov Studio checkout, then rebuild it locally."""
 
 from pathlib import Path
+import json
 import os
 import re
 import subprocess
@@ -47,6 +48,105 @@ def _verify_checkout(root):
             raise UpdateRefused("Finish the Git operation already in progress before updating.")
 
 
+def _install_home(root, env):
+    """Match the installers' root precedence, including cwd-relative paths."""
+    for name in ("UNSLOTH_STUDIO_HOME", "STUDIO_HOME", "UNSLOTH_HOME"):
+        value = env.get(name, "").strip()
+        if value:
+            path = Path(value).expanduser()
+            if name == "UNSLOTH_HOME":
+                path = path / "studio"
+            return (root / path).resolve()
+    # Windows install.ps1 follows USERPROFILE even when it was redirected.
+    profile_key = "USERPROFILE" if sys.platform == "win32" else "HOME"
+    profile = Path(env.get(profile_key) or Path.home())
+    return (profile / ".unsloth" / "studio").resolve()
+
+
+_TRUE_VALUES = {"1", "true", "yes", "on"}
+_FALSE_VALUES = {"0", "false", "no", "off"}
+
+
+def _recorded_no_torch(home):
+    """Same manifest-first and marker-fallback policy as Studio's updater."""
+    venv = home / "unsloth_studio"
+    try:
+        data = json.loads((venv / "unsloth_install_manifest.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        data = {}
+    value = data.get("no_torch") if isinstance(data, dict) else None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in _TRUE_VALUES | _FALSE_VALUES:
+            return normalized in _TRUE_VALUES
+    return True if (venv / ".unsloth-no-torch").is_file() else None
+
+
+def _managed_llama_path(root, env):
+    """Match setup's master-root, custom Studio root and legacy layout."""
+    master = env.get("UNSLOTH_HOME", "").strip()
+    if master:
+        return (root / Path(master).expanduser()).resolve() / "llama.cpp"
+    home = _install_home(root, env)
+    profile_key = "USERPROFILE" if sys.platform == "win32" else "HOME"
+    profile = Path(env.get(profile_key) or Path.home())
+    legacy = (profile / ".unsloth" / "studio").resolve()
+    if home == legacy:
+        # A redirected studio junction is not the engine's directory.
+        return (profile / ".unsloth").resolve() / "llama.cpp"
+    return home / "llama.cpp"
+
+
+def _existing_llama_build(root, env):
+    directory = _managed_llama_path(root, env)
+    try:
+        # strict follows junctions/symlinks and raises for a broken target.
+        target = directory.resolve(strict=True)
+    except FileNotFoundError:
+        # A dangling engine link is not permission to install over it.
+        if directory.is_symlink() or getattr(directory, "is_junction", lambda: False)():
+            raise UpdateRefused("The existing llama.cpp link has no reachable target.")
+        return None
+    if sys.platform == "win32":
+        binaries = ("llama-server.exe", "build/bin/llama-server.exe", "build/bin/Release/llama-server.exe")
+        found = any((target / name).is_file() for name in binaries)
+    else:
+        binaries = ("llama-server", "build/bin/llama-server")
+        found = any((target / name).is_file() and os.access(target / name, os.X_OK) for name in binaries)
+    if found:
+        return target
+    if directory.is_symlink() or getattr(directory, "is_junction", lambda: False)():
+        raise UpdateRefused("The selected local llama.cpp build has no llama-server executable.")
+    return None
+
+
+def _preserved_installer_args(root, installer_args, env):
+    args = list(installer_args)
+    if "--skip-autostart" not in args:
+        args.append("--skip-autostart")
+    # Explicit caller intent wins over the installed mode. The upstream
+    # installers interpret both the --no-torch flag and UNSLOTH_NO_TORCH.
+    no_torch_setting = env.get("UNSLOTH_NO_TORCH", "").strip().lower()
+    full_upgrade = env.get("UNSLOTH_TORCH_UPGRADE", "").strip().lower() in _TRUE_VALUES
+    if (
+        "--no-torch" not in args
+        and no_torch_setting not in _TRUE_VALUES | _FALSE_VALUES
+        and not full_upgrade
+        and _recorded_no_torch(_install_home(root, env)) is True
+    ):
+        args.append("--no-torch")
+    # Studio updates do not replace an existing engine. An explicit local engine
+    # selection is authoritative; otherwise use the exact installed directory,
+    # including a user junction or a copied/manual canonical build.
+    if "--with-llama-cpp-dir" not in args and not env.get("UNSLOTH_LOCAL_LLAMA_CPP_DIR", "").strip():
+        existing = _existing_llama_build(root, env)
+        if existing is not None:
+            args.extend(["--with-llama-cpp-dir", str(existing)])
+    return args
+
+
 def update(root, installer_args=()):
     root = Path(root).resolve()
     # Do not let inherited repository overrides point git at an unrelated tree.
@@ -54,6 +154,12 @@ def update(root, installer_args=()):
         raise UpdateRefused("Clear Git checkout override variables before updating.")
     if any(arg == "--package" or arg.startswith("--package=") for arg in installer_args):
         raise UpdateRefused("The fork updater cannot install another package.")
+    if any(arg in {"--tauri", "--shortcuts-only"} for arg in installer_args):
+        raise UpdateRefused("The fork updater must rebuild the full source Studio.")
+    if os.environ.get("UNSLOTH_STUDIO_STAGE_ROOT", "").strip():
+        raise UpdateRefused("Clear UNSLOTH_STUDIO_STAGE_ROOT before updating the source.")
+    # Record the current installation mode before moving the source tree.
+    installer_args = _preserved_installer_args(root, installer_args, os.environ)
     _verify_checkout(root)
     previous = _git(root, "rev-parse", "HEAD")
     # Fetch the exact fork branch, independent of upstream tracking/pull settings.
@@ -81,7 +187,13 @@ def update(root, installer_args=()):
     if sys.platform == "win32":
         system_root = os.environ.get("SystemRoot", r"C:\Windows")
         powershell = Path(system_root) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-        argv = [str(powershell), "-NoProfile", "-File", str(root / "install.ps1"), "--local"]
+        # RemoteSigned applies only to this PowerShell process. The initial
+        # installer uses the same policy; a later terminal has no inherited
+        # Process setting. Computer/user Group Policy still takes precedence.
+        argv = [
+            str(powershell), "-NoProfile", "-ExecutionPolicy", "RemoteSigned",
+            "-File", str(root / "install.ps1"), "--local",
+        ]
     else:
         argv = ["bash", str(root / "install.sh"), "--local"]
     subprocess.run([*argv, *installer_args], cwd=root, check=True)

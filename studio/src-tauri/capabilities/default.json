@@ -37,7 +37,6 @@
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "https://*" }, { "url": "http://*" }, { "url": "mailto:*" }]
     },
-    "updater:default",
     "clipboard-manager:allow-write-text",
     "clipboard-manager:allow-read-image",
     "window-state:default"

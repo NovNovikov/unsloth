@@ -74,6 +74,7 @@ pub(crate) fn run_installer() -> Option<Result<(), String>> {
         return None;
     }
     Some((|| {
+        crate::desktop_update_policy::require_packaged_update_channel()?;
         // This entry point must run before logging, shell discovery, or GUI initialization.
         if unsafe { libc::geteuid() } != 0 {
             return Err("Debian updates require system administrator authentication.".into());

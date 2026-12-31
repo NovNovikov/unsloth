@@ -20,61 +20,33 @@ Unsloth is the first desktop app to run and train models.
 </p>
 
 ## ⚡ Get started
-Download the native Unsloth Desktop app for your operating system:
-<table>
-  <tr>
-    <td><b>Platform</b></td>
-    <td><b>Link</b></td>
-  </tr>
-  <tr>
-    <td><b>Windows (x64 and ARM64)</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-Windows.exe'>Download</a></td>
-  </tr>
-  <tr>
-    <td><b>macOS</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-MacOS.dmg'>Download</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux / Ubuntu (deb)</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-Ubuntu.deb'>Download</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux / Ubuntu (ARM64) (deb)</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-Ubuntu-ARM64.deb'>Download</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux (AppImage)</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-Linux.AppImage'>Download</a></td>
-  </tr>
-</table>
 
-Download from [Unsloth](https://unsloth.ai/download) or [GitHub Releases](https://github.com/unslothai/unsloth/releases).
+This is **NovNovikov/unsloth**, a source-only Studio fork. Use its own
+`main` branch to install or update. The official Unsloth Desktop EXE,
+package managers and Docker images are separate upstream builds; they
+do not include these fork changes.
 
-Or if you prefer to install manually:
-
-#### macOS, Linux, WSL:
-```bash
-curl -fsSL https://unsloth.ai/install.sh | sh
-```
-
-#### Windows:
+#### Windows PowerShell
 ```powershell
-irm https://unsloth.ai/install.ps1 | iex
+git clone --branch main https://github.com/NovNovikov/unsloth.git
+cd unsloth
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\install.ps1 --local --skip-autostart
+unsloth studio -p 8888
 ```
-#### Docker:
 
-The [Unsloth Docker image](https://hub.docker.com/r/unsloth/unsloth) `unsloth/unsloth` is available on Docker. [Read guide.](https://unsloth.ai/docs/get-started/install/docker)
-
-#### Homebrew:
+#### macOS, Linux, WSL
 ```bash
-brew install --cask unsloth
+git clone --branch main https://github.com/NovNovikov/unsloth.git
+cd unsloth
+./install.sh --local --skip-autostart
+unsloth studio -p 8888
 ```
 
-#### Winget (Windows):
-```powershell
-winget install --id UnslothAI.Unsloth -e
-```
-If endpoint protection blocks `irm ... | iex` on a managed PC, use winget.
+**Updates:** stop Studio; in the same checkout run `py -3 .\update_fork.py`
+(Windows) or `python3 ./update_fork.py` (Linux/macOS/WSL), then launch again.
+The updater retrieves only fork `main` and rebuilds the local source.
+See [custom installations, repair and update details](#-advanced-installation).
 
 #### Community:
 
@@ -127,58 +99,29 @@ skips optional web search, image viewing, and agent delegation tools.
 | OpenClaw | `unsloth start openclaw` |
 
 ## 📥 Install
-Unsloth can be used in three ways: **[Unsloth Desktop](https://unsloth.ai/download)**, the desktop app; **[Unsloth Studio](https://unsloth.ai/docs/new/studio/)**, the web UI; or **Unsloth Core**, the code based version.
-
-### Unsloth Desktop (recommended)
-
-<table>
-  <tr>
-    <td><b>Platform</b></td>
-    <td><b>Link</b></td>
-  </tr>
-  <tr>
-    <td><b>Windows (x64 and ARM64)</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-Windows.exe'>Download</a></td>
-  </tr>
-  <tr>
-    <td><b>macOS</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-MacOS.dmg'>Download</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux / Ubuntu (deb)</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-Ubuntu.deb'>Download</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux / Ubuntu (ARM64) (deb)</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-Ubuntu-ARM64.deb'>Download</a></td>
-  </tr>
-  <tr>
-    <td><b>Linux (AppImage)</b></td>
-    <td><a href='https://github.com/unslothai/unsloth/releases/latest/download/Unsloth-Desktop-Linux.AppImage'>Download</a></td>
-  </tr>
-</table>
-
-For Desktop's local HTTP port, enter it in Settings > General > Desktop app > Server port and restart the app, or set `UNSLOTH_DESKTOP_PORT=9000` in its launch environment, which takes precedence. Empty uses `8888`. Choose `1024–65515`. If the port is busy, Desktop tries the next 20. It rejects ranges with browser-restricted ports. This covers backend restarts after updates. `unsloth studio -p` and LAN use separate ports.
 
 ### Unsloth Studio (web UI)
 
-#### macOS, Linux, WSL:
-```bash
-curl -fsSL https://unsloth.ai/install.sh | sh
-```
+This fork's supported installation is the [source-only quickstart](#-get-started).
+For a custom data directory, light (chat-only) installation, or repair, see
+[Advanced Installation](#-advanced-installation).
 
-#### Windows:
-```powershell
-irm https://unsloth.ai/install.ps1 | iex
-```
+### Unsloth Desktop (upstream reference only)
 
-#### Homebrew:
-```bash
-brew install --cask unsloth
-```
+The signed official desktop application is a different product build, available
+from [the upstream download page](https://unsloth.ai/download). It does not
+contain this fork's changes. Do not use the official installer to update or
+repair this fork.
 
-#### Docker
-Use our [Docker image](https://hub.docker.com/r/unsloth/unsloth) ```unsloth/unsloth```. On Linux and Mac, set up GPU access once with
+For the official Desktop's local HTTP port, enter it in Settings > General >
+Desktop app > Server port and restart the app, or set
+`UNSLOTH_DESKTOP_PORT=9000` in its launch environment, which takes precedence.
+Empty uses `8888`. Choose `1024–65515`. If the port is busy, Desktop tries
+the next 20. It rejects ranges with browser-restricted ports.
+`unsloth studio -p` and LAN use separate ports.
+
+#### Docker (upstream reference only)
+The following [official Docker image](https://hub.docker.com/r/unsloth/unsloth) ```unsloth/unsloth``` does not contain the NovNovikov Studio changes. On Linux and Mac, set up GPU access once with
 ```bash
 curl -fsSL https://raw.githubusercontent.com/unslothai/unsloth/main/docker/install_nvidia_toolkit.sh -o install_nvidia_toolkit.sh && sudo -E bash install_nvidia_toolkit.sh
 ```
@@ -280,7 +223,7 @@ uv venv unsloth_env --python 3.13
 uv pip install torchao
 uv pip install unsloth --torch-backend=auto
 ```
-Install torchao first on Windows: `--torch-backend` looks for it only on the PyTorch index, which has no recent Windows torchao, so a one-step install silently resolves an old Unsloth. On x64 without an NVIDIA or AMD GPU, use `uv pip install -U unsloth` here too. On Windows ARM64 (RTX Spark), use [Unsloth Desktop](#unsloth-desktop-recommended), the [Unsloth Studio](#unsloth-studio-web-ui) install command for Windows, or [WSL](#linux-wsl) instead: uv finds no PyTorch with CUDA there and installs Unsloth 2024.8.
+Install torchao first on Windows: `--torch-backend` looks for it only on the PyTorch index, which has no recent Windows torchao, so a one-step install silently resolves an old Unsloth. On x64 without an NVIDIA or AMD GPU, use `uv pip install -U unsloth` here too. On Windows ARM64 (RTX Spark), use [official Unsloth Desktop](#unsloth-desktop-upstream-reference-only), the [Unsloth Studio](#unsloth-studio-web-ui) install command for Windows, or [WSL](#linux-wsl) instead: uv finds no PyTorch with CUDA there and installs Unsloth 2024.8.
 
 #### AMD, Intel, DGX Spark, Blackwell:
 See our [Blackwell guide](https://unsloth.ai/docs/blog/fine-tuning-llms-with-blackwell-rtx-50-series-and-unsloth) and [DGX Spark guide](https://unsloth.ai/docs/blog/fine-tuning-llms-with-nvidia-dgx-spark-and-unsloth). <br>
@@ -321,7 +264,7 @@ the web frontend and installs the Python backend from this checkout.
 ```bash
 git clone --branch main https://github.com/NovNovikov/unsloth.git
 cd unsloth
-./install.sh --local
+./install.sh --local --skip-autostart
 unsloth studio -p 8888
 ```
 For an isolated install, keep the same `UNSLOTH_STUDIO_HOME` on install, update and launch.
@@ -337,7 +280,7 @@ unsloth studio -p 8888
 git clone --branch main https://github.com/NovNovikov/unsloth.git
 cd unsloth
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-.\install.ps1 --local
+.\install.ps1 --local --skip-autostart
 unsloth studio -p 8888
 ```
 
@@ -355,10 +298,17 @@ The updater checks that `origin` is this fork, the checked-out branch is
 only a fast-forward, refuses diverged or locally modified trees, then reruns
 the local installer. Pass normal installer flags after `update_fork.py` as
 needed, e.g. `--with-llama-cpp-dir ...`; it always passes `--local`.
-Git credentials and local engine/model settings are not rewritten. If an
-installation fails, stop Studio and rerun the same updater. Do not run
-`unsloth studio update` without `--local` on this fork: it would reinstall
-the official package. For local repair, rerun `install.ps1 --local` or
+An existing llama.cpp build or local engine link is reused instead of
+replaced; explicit `--with-llama-cpp-dir` still takes precedence.
+Git credentials and model settings are not rewritten. On Windows,
+the updater starts its installer with process-only RemoteSigned, just like
+the first installation; no machine or user execution policy is changed.
+An existing chat-only installation keeps its recorded no-Torch mode unless
+you explicitly request a different mode. The updater does not start Studio
+automatically; the launch command above remains separate.
+If an installation fails, stop Studio and rerun the same updater. Do not run
+`unsloth studio update` without `--local` on this fork: it is deliberately
+refused because the official updater would reinstall its PyPI package. For local repair, rerun `install.ps1 --local` or
 `install.sh --local` from the checkout.
 
 The official prebuilt desktop EXE updater is disabled in this fork's own
@@ -372,10 +322,10 @@ rebuilds the source, not a signed desktop EXE.
 
 Installer options are environment variables. Set them in front of the install command, for example to skip PyTorch:
 ```bash
-curl -fsSL https://unsloth.ai/install.sh | UNSLOTH_NO_TORCH=1 sh
+./install.sh --local --no-torch
 ```
 ```powershell
-$env:UNSLOTH_NO_TORCH=1; irm https://unsloth.ai/install.ps1 | iex
+.\install.ps1 --local --no-torch
 ```
 In PowerShell, quote text values, e.g. `$env:UNSLOTH_STUDIO_HOME='C:\path'`.
 
@@ -386,7 +336,7 @@ In PowerShell, quote text values, e.g. `$env:UNSLOTH_STUDIO_HOME='C:\path'`.
 | `UNSLOTH_RDNA4_VULKAN=1` | Use the Vulkan `llama.cpp` build on Linux AMD RDNA 4 GPUs (Radeon AI PRO R9700, RX 9000), which otherwise get the ROCm build. `=0` keeps ROCm on hosts with several of these GPUs too. |
 | `UNSLOTH_PYTHON=3.12` | Pin the Python version. |
 | `UNSLOTH_STUDIO_HOME=/abs/path` | Install to a custom location (`C:\path` on Windows). |
-| `UNSLOTH_SKIP_AUTOSTART=1` | Skip the post-install prompt that starts Unsloth, for automated installs: `curl -fsSL https://unsloth.ai/install.sh \| UNSLOTH_SKIP_AUTOSTART=1 sh` or `$env:UNSLOTH_SKIP_AUTOSTART=1; irm https://unsloth.ai/install.ps1 \| iex`. |
+| `UNSLOTH_SKIP_AUTOSTART=1` | Skip the post-install prompt that starts Unsloth, for automated installs: `./install.sh --local --skip-autostart` or `.\install.ps1 --local --skip-autostart`. |
 
 Cap Unsloth's native CPU thread pools on high-core hosts at launch: `UNSLOTH_CPU_THREADS=8 unsloth studio -p 8888`.
 
@@ -411,9 +361,9 @@ Setup also installs [audio.cpp](https://github.com/0xShug0/audio.cpp) (prebuilt 
 
 #### Uninstall
 
-**MacOS, WSL, Linux:** `curl -fsSL https://raw.githubusercontent.com/unslothai/unsloth/main/scripts/uninstall.sh | sh`
+**MacOS, WSL, Linux (from this checkout):** `bash ./scripts/uninstall.sh`
 
-**Windows (PowerShell):** `irm https://raw.githubusercontent.com/unslothai/unsloth/main/scripts/uninstall.ps1 | iex`
+**Windows (PowerShell, from this checkout):** `.\scripts\uninstall.ps1`
 
 For more info, [see our docs](https://unsloth.ai/docs/new/studio/install#uninstall).
 
