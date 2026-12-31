@@ -88,15 +88,24 @@ def _managed_llama_path(root, env):
     """Match setup's master-root, custom Studio root and legacy layout."""
     master = env.get("UNSLOTH_HOME", "").strip()
     if master:
-        return (root / Path(master).expanduser()).resolve() / "llama.cpp"
-    home = _install_home(root, env)
+        return Path(os.path.abspath(root / Path(master).expanduser())) / "llama.cpp"
+    # Preserve the installer spelling of a custom root. Resolve for identity
+    # comparisons only: following a parent junction changes its path string.
+    for name in ("UNSLOTH_STUDIO_HOME", "STUDIO_HOME"):
+        value = env.get(name, "").strip()
+        if value:
+            home_lexical = Path(os.path.abspath(root / Path(value).expanduser()))
+            break
+    else:
+        home_lexical = _install_home(root, env)
+    home = home_lexical.resolve()
     profile_key = "USERPROFILE" if sys.platform == "win32" else "HOME"
     profile = Path(env.get(profile_key) or Path.home())
     legacy = (profile / ".unsloth" / "studio").resolve()
     if home == legacy:
         # A redirected studio junction is not the engine's directory.
-        return (profile / ".unsloth").resolve() / "llama.cpp"
-    return home / "llama.cpp"
+        return Path(os.path.abspath(profile / ".unsloth")) / "llama.cpp"
+    return home_lexical / "llama.cpp"
 
 
 def _existing_llama_build(root, env):
@@ -116,7 +125,9 @@ def _existing_llama_build(root, env):
         binaries = ("llama-server", "build/bin/llama-server")
         found = any((target / name).is_file() and os.access(target / name, os.X_OK) for name in binaries)
     if found:
-        return target
+        # Keep the canonical managed location exactly as setup expects. The
+        # platform installer also verifies directory identity before deletion.
+        return directory
     if directory.is_symlink() or getattr(directory, "is_junction", lambda: False)():
         raise UpdateRefused("The selected local llama.cpp build has no llama-server executable.")
     return None
@@ -124,14 +135,16 @@ def _existing_llama_build(root, env):
 
 def _preserved_installer_args(root, installer_args, env):
     args = list(installer_args)
-    if "--skip-autostart" not in args:
+    # PowerShell switch labels are case-insensitive.
+    arg_names = {arg.casefold() for arg in args} if sys.platform == "win32" else set(args)
+    if "--skip-autostart" not in arg_names:
         args.append("--skip-autostart")
     # Explicit caller intent wins over the installed mode. The upstream
     # installers interpret both the --no-torch flag and UNSLOTH_NO_TORCH.
     no_torch_setting = env.get("UNSLOTH_NO_TORCH", "").strip().lower()
     full_upgrade = env.get("UNSLOTH_TORCH_UPGRADE", "").strip().lower() in _TRUE_VALUES
     if (
-        "--no-torch" not in args
+        "--no-torch" not in arg_names
         and no_torch_setting not in _TRUE_VALUES | _FALSE_VALUES
         and not full_upgrade
         and _recorded_no_torch(_install_home(root, env)) is True
@@ -140,7 +153,7 @@ def _preserved_installer_args(root, installer_args, env):
     # Studio updates do not replace an existing engine. An explicit local engine
     # selection is authoritative; otherwise use the exact installed directory,
     # including a user junction or a copied/manual canonical build.
-    if "--with-llama-cpp-dir" not in args and not env.get("UNSLOTH_LOCAL_LLAMA_CPP_DIR", "").strip():
+    if "--with-llama-cpp-dir" not in arg_names and not env.get("UNSLOTH_LOCAL_LLAMA_CPP_DIR", "").strip():
         existing = _existing_llama_build(root, env)
         if existing is not None:
             args.extend(["--with-llama-cpp-dir", str(existing)])
@@ -152,9 +165,10 @@ def update(root, installer_args=()):
     # Do not let inherited repository overrides point git at an unrelated tree.
     if any(os.environ.get(key) for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")):
         raise UpdateRefused("Clear Git checkout override variables before updating.")
-    if any(arg == "--package" or arg.startswith("--package=") for arg in installer_args):
+    arg_names = {arg.casefold() for arg in installer_args}
+    if any(arg == "--package" or arg.startswith("--package=") for arg in arg_names):
         raise UpdateRefused("The fork updater cannot install another package.")
-    if any(arg in {"--tauri", "--shortcuts-only"} for arg in installer_args):
+    if arg_names & {"--tauri", "--shortcuts-only"}:
         raise UpdateRefused("The fork updater must rebuild the full source Studio.")
     if os.environ.get("UNSLOTH_STUDIO_STAGE_ROOT", "").strip():
         raise UpdateRefused("Clear UNSLOTH_STUDIO_STAGE_ROOT before updating the source.")

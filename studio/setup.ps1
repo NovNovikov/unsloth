@@ -9324,6 +9324,29 @@ if ($LocalLlamaCppSrc) {
     # A local dir disables prebuilt + source build, so accept any layout the backend resolves.
     $LocalLlamaServerFound = $false
     $LocalIsCanonical = ($ResolvedLocal -eq $LlamaCppDir)
+    if (-not $LocalIsCanonical) {
+        # Resolve-Path may keep an ancestor junction's lexical spelling while a
+        # caller supplies its real path. Never Remove-Item a populated engine
+        # before proving the two directories have distinct filesystem identities.
+        $_managedLocalState = Get-PathState -Path $LlamaCppDir -PathType Container
+        if ($_managedLocalState -eq "Denied") {
+            Exit-PathAccessDenied -Path $LlamaCppDir -Label "llama.cpp install" -OwnershipUnverified:$RuntimeRootIsCustom
+        }
+        if ($_managedLocalState -eq "Present") {
+            $_identityPython = Join-Path $VenvDir "Scripts\python.exe"
+            $_identityResult = ""
+            try {
+                $_identityResult = (& $_identityPython -I -c 'import os, sys; print("same" if os.path.samefile(sys.argv[1], sys.argv[2]) else "different")' $ResolvedLocal $LlamaCppDir 2>$null | Out-String).Trim()
+                $_identityExit = $LASTEXITCODE
+            } catch {
+                $_identityExit = 1
+            }
+            if ($_identityExit -ne 0 -or $_identityResult -notin @("same", "different")) {
+                Exit-SetupFailure "Cannot distinguish the selected llama.cpp directory from the managed install. Neither directory was replaced."
+            }
+            $LocalIsCanonical = ($_identityResult -eq "same")
+        }
+    }
     foreach ($_cand in @(
             (Join-Path $ResolvedLocal "llama-server.exe"),
             (Join-Path $ResolvedLocal "build\bin\llama-server.exe"),

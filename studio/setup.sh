@@ -4538,8 +4538,8 @@ if [ -n "${UNSLOTH_LOCAL_LLAMA_CPP_DIR:-}" ]; then
             _path_access_denied "$_LLAMA_CPP_PARENT" "Unsloth install directory" owner-unverified
         fi
     fi
-    if [ "$_RESOLVED_LOCAL" = "$_CANON_LLAMA_CPP_DIR" ]; then
-        # Never delete-then-link the install onto itself.
+    if [ "$_RESOLVED_LOCAL" = "$_CANON_LLAMA_CPP_DIR" ] || [ "$_RESOLVED_LOCAL" -ef "$LLAMA_CPP_DIR" ]; then
+        # Never delete-then-link the install onto itself, even via a parent or leaf link.
         if _has_local_llama_server "$LLAMA_CPP_DIR"; then
             substep "UNSLOTH_LOCAL_LLAMA_CPP_DIR is the canonical install location and already holds a build; reusing it"
             _link_local_llama_quantize_shim "$LLAMA_CPP_DIR"

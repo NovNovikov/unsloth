@@ -279,7 +279,8 @@ def test_existing_engine_is_kept_in_the_real_installer_recipe(checkout, monkeypa
     monkeypatch.setattr(subprocess, "run", run)
     updater.update(work)
     i = builds[0].index("--with-llama-cpp-dir")
-    assert builds[0][i + 1] == str(target.resolve())
+    assert builds[0][i + 1] == str(managed)
+    assert Path(builds[0][i + 1]).samefile(target)
     assert exe.read_text() == "test"
     if linked:
         assert managed.is_symlink()
@@ -297,9 +298,83 @@ def test_broken_engine_link_does_not_update_or_install(checkout):
     assert managed.is_symlink()
     assert git(work, "rev-parse", "HEAD") == initial
 
-@pytest.mark.parametrize("arg", ["--tauri", "--shortcuts-only"])
+@pytest.mark.parametrize("arg", ["--tauri", "--shortcuts-only", "--TAURI", "--SHORTCUTS-ONLY"])
 def test_source_update_cannot_skip_rebuild(checkout, arg):
     _, work, initial, _ = checkout
     with pytest.raises(updater.UpdateRefused, match="rebuild"):
         updater.update(work, [arg])
     assert git(work, "rev-parse", "HEAD") == initial
+
+@pytest.mark.parametrize("linked_leaf", [False, True])
+def test_parent_junction_and_leaf_alias_keep_managed_lexical_path(checkout, monkeypatch, linked_leaf):
+    import os
+    from types import SimpleNamespace
+
+    _, work, _, _ = checkout
+    monkeypatch.setattr(updater, "sys", SimpleNamespace(platform="win32"))
+    real_home = work.parent / "physical studio"
+    real_home.mkdir()
+    alias_home = work.parent / "studio junction"
+    alias_home.symlink_to(real_home, target_is_directory=True)
+    monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(alias_home))
+    if linked_leaf:
+        target = work.parent / "engine"
+        target.mkdir()
+        (real_home / "llama.cpp").symlink_to(target, target_is_directory=True)
+    else:
+        target = real_home / "llama.cpp"
+        target.mkdir()
+    (target / "llama-server.exe").write_text("engine")
+    managed = updater._existing_llama_build(work, os.environ)
+    assert managed == alias_home / "llama.cpp"
+    assert managed.samefile(target)
+
+
+def test_setup_uses_real_identity_before_any_remove_and_fails_closed():
+    code = (ROOT / "studio" / "setup.ps1").read_text()
+    local_engine = code.split("$LocalLlamaCppSrc = $env:UNSLOTH_LOCAL_LLAMA_CPP_DIR", 1)[1]
+    guard = local_engine.index("os.path.samefile(sys.argv[1], sys.argv[2])")
+    failure = local_engine.index("Cannot distinguish the selected llama.cpp directory")
+    replacement = local_engine.index("Remove-Item -Recurse -Force -LiteralPath $LlamaCppDir")
+    assert guard < failure < replacement
+    shell = (ROOT / "studio" / "setup.sh").read_text()
+    assert '[ "$_RESOLVED_LOCAL" -ef "$LLAMA_CPP_DIR" ]' in shell
+
+@pytest.mark.parametrize("arg", ["--PACKAGE", "--Package=other"])
+def test_case_insensitive_package_override_refused(checkout, arg):
+    _, work, initial, _ = checkout
+    with pytest.raises(updater.UpdateRefused, match="another package"):
+        updater.update(work, [arg])
+    assert git(work, "rev-parse", "HEAD") == initial
+
+
+def test_identity_probe_used_by_windows_setup_distinguishes_alias_from_other(tmp_path):
+    import re
+    import sys
+
+    code = (ROOT / "studio" / "setup.ps1").read_text()
+    probe = re.search(r"-I -c '(import os, sys; print\(\"same\"[^']+)' \$ResolvedLocal \$LlamaCppDir", code)
+    assert probe is not None
+    physical = tmp_path / "physical"
+    physical.mkdir()
+    engine = physical / "llama.cpp"
+    engine.mkdir()
+    other = tmp_path / "other"
+    other.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(physical, target_is_directory=True)
+    for left, right, expected in (
+        (engine, alias / "llama.cpp", "same"),
+        (engine, engine, "same"),
+        (engine, other, "different"),
+    ):
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", probe.group(1), str(left), str(right)],
+            check=True, text=True, capture_output=True,
+        )
+        assert result.stdout.strip() == expected
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", probe.group(1), str(engine), str(tmp_path / "missing")],
+        check=False, text=True, capture_output=True,
+    )
+    assert result.returncode != 0
