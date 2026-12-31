@@ -1698,10 +1698,14 @@ def _start_llama_job(backend_request: Optional[str] = None) -> dict:
     whisper_retry = _whisper_retry_owed()
     if not _claim_operation(backend_request):
         with _job_lock:
+            running = _job["state"] == _JOB_RUNNING
             return {
                 "started": False,
-                "reason": "already_running",
-                "message": _ALREADY_RUNNING_MESSAGE,
+                "reason": "already_running" if running else "operation_busy",
+                "message": (
+                    _ALREADY_RUNNING_MESSAGE if running else
+                    "llama.cpp is busy with another operation. Try the update again shortly."
+                ),
                 "job": dict(_job),
             }
 

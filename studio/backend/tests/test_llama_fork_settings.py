@@ -302,3 +302,25 @@ def test_failed_version_probe_releases_lock(monkeypatch):
         routes.check_llama_fork("owner")
     assert exc.value.status_code == 503
     assert not lock.locked()
+
+@pytest.mark.parametrize("old_state", ["idle", "success", "error"])
+def test_read_only_probe_contention_is_not_a_running_update(monkeypatch, old_state):
+    import asyncio
+    import threading
+    from routes import llama
+    from utils import llama_cpp_update as updater
+
+    previous = updater._flow.new_job()
+    previous.update(state=old_state)
+    monkeypatch.setattr(updater, "_job", previous)
+    monkeypatch.setattr(updater, "_operation_lock", threading.Lock())
+    monkeypatch.setattr(updater, "_whisper_retry_owed", lambda: False)
+    monkeypatch.setattr(updater, "update_checks_disabled", lambda: False)
+    with updater.llama_binary_probe():
+        result = asyncio.run(llama.llama_update("owner"))
+        assert not result.started and result.reason == "operation_busy"
+        assert result.job.state == old_state
+    previous.update(state="running")
+    result = asyncio.run(llama.llama_update("owner"))
+    assert not result.started and result.reason == "already_running"
+    assert result.job.state == "running"

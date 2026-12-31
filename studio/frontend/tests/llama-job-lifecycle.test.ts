@@ -460,3 +460,13 @@ test("an update that reloaded the model does not ask for a manual reload", () =>
     "llama.cpp updated to b9600-mix-def. Reload your model to use it.",
   );
 });
+
+test("reader contention never adopts old or idle jobs as an update", () => {
+  for (const state of ["idle", "success", "error"] as const) {
+    for (const reason of ["already_running", "operation_busy"]) {
+      assert.equal(llamaUpdateAdoptsRunningJob(reason, { state, operation: "update" }), false);
+    }
+  }
+  assert.equal(llamaUpdateAdoptsRunningJob("operation_busy", { state: "running", operation: "update" }), false);
+  assert.equal(llamaUpdateAdoptsRunningJob("already_running", { state: "running", operation: "update" }), true);
+});

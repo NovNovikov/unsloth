@@ -40,7 +40,7 @@ export function llamaUpdateAdoptsRunningJob(
   reason: string | null | undefined,
   job: LlamaJob,
 ): boolean {
-  return reason === "already_running" && job.operation !== "switch";
+  return reason === "already_running" && job.state === "running" && job.operation !== "switch";
 }
 
 export interface LlamaUpdatePresentation {
