@@ -9161,6 +9161,10 @@ export const ptBR = {
       microBatchExceeds: "O microlote é maior que o tamanho do lote, então o llama.cpp vai usar {effective}. Aumente o tamanho do lote para usar {requested}.",
       ggufCacheRamHint: "Memória do host em MiB para guardar em cache o estado de prompt removido de um slot (--cache-ram), para que uma conversa retomada não seja reprocessada. Deixe em branco para o padrão ({default}); 0 desativa e -1 remove o limite.",
       ggufCacheRamAria: "Tamanho do cache de prompts do host em MiB",
+      diskPromptCache: "Cache de prompts no disco",
+      diskPromptCacheHint: "Ativado por padrão: snapshots incrementais são gravados após 15 segundos de inatividade. Ao atingir o limite, os mais antigos são removidos. A alteração vale após recarregar o modelo.",
+      diskPromptCacheLimit: "Limite do cache no disco (MiB)",
+      diskPromptCacheLimitHint: "Tamanho total máximo do cache compartilhado. Snapshots antigos são removidos para respeitar o limite. Em branco usa 10000 MiB; 0 significa sem limite. Cada modelo aplica seu limite à pasta compartilhada.",
     },
     parallel: {
       ggufHint: "Slots de decodificação (--parallel) para requisições simultâneas. Deixe em branco para o padrão do servidor. Mais slots dividem o contexto disponível e usam mais VRAM.",

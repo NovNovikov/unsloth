@@ -9537,6 +9537,10 @@ export const cs = {
       microBatchExceeds: "Mikrodávka je větší než velikost dávky, takže llama.cpp poběží s hodnotou {effective}. Chcete-li použít {requested}, zvyšte velikost dávky.",
       ggufCacheRamHint: "Paměť hostitele v MiB pro ukládání stavu promptu vyřazeného ze slotu (--cache-ram), aby se vracející se konverzace nezpracovávala znovu. Ponecháte-li prázdné, použije se výchozí hodnota ({default}); 0 ji vypne a -1 zruší limit.",
       ggufCacheRamAria: "Velikost mezipaměti promptů hostitele v MiB",
+      diskPromptCache: "Disková mezipaměť promptů",
+      diskPromptCacheHint: "Ve výchozím stavu zapnuto: přírůstkové snímky se zapisují po 15 sekundách nečinnosti. Při dosažení limitu se odstraňují starší snímky. Platí po opětovném načtení modelu.",
+      diskPromptCacheLimit: "Limit diskové mezipaměti (MiB)",
+      diskPromptCacheLimitHint: "Celkový limit sdílené mezipaměti. Starší snímky se odstraňují, aby se dodržel. Prázdné pole znamená 10000 MiB, 0 znamená bez omezení. Každý model uplatní svůj limit na sdílenou složku.",
     },
     parallel: {
       ggufHint: "Dekódovací sloty (--parallel) pro souběžné požadavky. Ponecháte-li prázdné, použije se výchozí hodnota serveru. Více slotů sdílí fond kontextu a spotřebuje více VRAM.",

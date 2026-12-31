@@ -391,7 +391,10 @@ def _fit_context(messages, **kwargs):
         try:
             fitted = fit_as_sent(
                 messages,
-                checkpoint = _request_uses_checkpoint(kwargs.get("context_policy")),
+                checkpoint = _request_uses_checkpoint(kwargs.get("context_policy")) and not (
+                    not kwargs.get("sticky_is_checkpoint", True)
+                    and int(kwargs.get("sticky_dropped") or 0) > 0
+                ),
                 **kwargs,
             )
         except Exception:  # noqa: BLE001 -- the fits below do without it
@@ -415,6 +418,7 @@ def _fit_context(messages, **kwargs):
     can_reset = bool(kwargs.pop("can_reset", False))
     archive_health = kwargs.pop("archive_health", None)
     sticky_is_checkpoint = bool(kwargs.pop("sticky_is_checkpoint", True))
+    rolling_boundary = not sticky_is_checkpoint and int(kwargs.get("sticky_dropped") or 0) > 0
     # Naming a tool the request lacks makes the model print the call as text.
     recall_offered = bool(kwargs.pop("recall_offered", True))
     thread_id = kwargs.pop("thread_id", None)
@@ -496,7 +500,9 @@ def _fit_context(messages, **kwargs):
                 return fitted, truncation
             # Rolling cannot rebuild a checkpoint boundary, so drop the count and recompute.
             kwargs.pop("sticky_dropped", None)
-        if can_reset and use_checkpoint:
+        # A recorded rolling cut must go to the rolling fitter, including its
+        # upstream request-preserving and turn-record paths, not checkpoint replay.
+        if can_reset and use_checkpoint and not rolling_boundary:
             # A degraded archive refuses only new epochs; searchable must be false so unindexed turns are not claimed.
             health = archive_health if archive_health is not None else {}
 
@@ -504,12 +510,6 @@ def _fit_context(messages, **kwargs):
                 if "degraded" not in health:
                     health["degraded"] = _archive_is_degraded()
                 return health["degraded"]
-
-            # A rolling boundary must remain rolling while a degraded archive
-            # prevents checkpoint resets. Treating it as a checkpoint replay
-            # would suppress recall and corrupt its provenance.
-            if not sticky_is_checkpoint and int(kwargs.get("sticky_dropped") or 0) > 0:
-                return _fit_rolling_remembered(messages, kwargs)
 
             fitted, truncation = checkpoint.fit_checkpoint_context(
                 messages,
@@ -52189,6 +52189,17 @@ class LlamaCppBackend:
         )
         return found
 
+    def _fork_cache_spawn(self, cmd: list[str], env: dict, caps: Mapping) -> tuple[list[str], dict]:
+        from utils.llama_fork_settings import cache_launch
+
+        cmd, env, automatic = cache_launch(cmd, env, caps)
+        if automatic:
+            # The fork owns this bounded directory. Studio's native slot files must
+            # not be written into it or compete with the fork's snapshot index.
+            self._slot_save_dir = None
+            self._slot_save_binary = None
+        return cmd, env
+
     def _start_llama_process(
         self,
         cmd: list[str],
@@ -52206,6 +52217,7 @@ class LlamaCppBackend:
         cmd = self._device_fit_target_argv(cmd, env, child_gpu_physical_ids, user_args)
         if sys.platform == "win32":
             cmd = self._drive_free_scaled_adapters(cmd, None)
+        cmd, env = self._fork_cache_spawn(cmd, env, self.probe_server_capabilities(cmd[0]))
         self._child_gpu_physical_ids = child_gpu_physical_ids
         self._launched_argv = list(cmd)
 
@@ -53741,6 +53753,27 @@ class LlamaCppBackend:
                 raise LlamaServerNotFoundError(LLAMA_SERVER_NOT_FOUND_DETAIL)
 
             server_caps = _launch_caps(binary)
+            from utils.llama_fork_settings import supports_disk_cache
+
+            # Price the fork's defaults before the upstream memory/slot planner,
+            # so retries may still trim them and explicit controls still win.
+            if supports_disk_cache(server_caps):
+                if (
+                    cache_ram is None
+                    and server_caps.get("supports_cache_ram")
+                    and not _extra_args_set_any_flag(extra_args, _CACHE_RAM_FLAGS | {"--cache-disk", "-cdisk"})
+                    and not any(os.environ.get(key, "").strip() for key in (
+                        "LLAMA_ARG_CACHE_RAM", "LLAMA_ARG_CACHE_DISK",
+                    ))
+                ):
+                    cache_ram = 0
+                if (
+                    ctx_checkpoints is None
+                    and server_caps.get("ctx_checkpoints_flag")
+                    and parse_ctx_checkpoints_override(extra_args) is None
+                    and _env_ctx_checkpoints_override() is None
+                ):
+                    ctx_checkpoints = 3
             # Planning keeps a window per slot; only the final argv caps the resident windows.
             _has_preempt, _has_dsv4_pool, _has_resident = _server_preempt_markers(binary)
             _hybrid_unfixed = (
@@ -68297,6 +68330,15 @@ class LlamaCppBackend:
                     return pair
 
                 _auto_ckpt_emitted = _emit_auto_ctx_checkpoints(cmd)
+                if (
+                    supports_disk_cache(server_caps)
+                    and server_caps.get("supports_cache_idle_slots")
+                    and not _extra_args_set_any_flag(
+                        [*cmd, *(extra_args or ())], {"--no-cache-idle-slots", "--cache-idle-slots"}
+                    )
+                    and not os.environ.get("LLAMA_ARG_CACHE_IDLE_SLOTS", "").strip()
+                ):
+                    cmd.append("--no-cache-idle-slots")
 
                 if _paravirtual_cpu_forced:
                     # --device none: no pin; record before backends, or unseen devices echo.
@@ -72263,26 +72305,14 @@ class LlamaCppBackend:
                                     )
                                 raise _winner
                         _say_held_lines()
-                        from utils.llama_fork_settings import cache_arguments, prepare_launch
-                        _spawn_argv, _fork_enabled = prepare_launch(
-                            _spawn_argv,
-                            "--slot-save-auto" in (server_caps.get("flags") or {}),
-                            cache_ram is not None or _extra_args_set_any_flag(extra_args, {"--cache-ram", "-cram"}),
-                            ctx_checkpoints is not None or _extra_args_set_any_flag(extra_args, {"--ctx-checkpoints", "-ctxcp"}),
+                        _spawn_argv, _attempt_env = self._fork_cache_spawn(
+                            _spawn_argv, _attempt_env, _launch_caps(_spawn_argv[0]),
                         )
-                        _fork_cache_args = cache_arguments(_spawn_argv[0], _spawn_argv) if _fork_enabled else []
-                        if _fork_cache_args:
-                            if "--slot-save-path" in _spawn_argv:
-                                _slot_index = _spawn_argv.index("--slot-save-path")
-                                _spawn_argv = [*_spawn_argv[:_slot_index], *_spawn_argv[_slot_index + 2:]]
-                            self._slot_save_dir = None
-                            self._slot_save_binary = None
-                            _spawn_argv = [*_spawn_argv, *_fork_cache_args]
                         logger.info(
                             f"Starting llama-server: {' '.join(self._redacted_cmd_for_log(_spawn_argv))}"
                         )
-                        _last_spawn_cmd = list(_spawn_argv)
-                        _last_spawn_env = (list(_spawn_argv), dict(_attempt_env))
+                        _last_spawn_cmd = list(run_cmd)
+                        _last_spawn_env = (list(run_cmd), dict(_attempt_env))
                         # Read the spawned argv, not the intent, so every emitter is covered.
                         self._idle_slot_clearing_active = _idle_slot_clearing_active(
                             _spawn_argv,

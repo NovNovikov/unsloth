@@ -27943,10 +27943,21 @@ async def get_llama_flags(
         flags = {}
         switch_flags = []
         probe_ok = False
-    if "--slot-save-auto" in flags:
-        flags["--no-slot-save-auto"] = "Disable the Studio disk prompt cache for this model"
-        switch_flags.append("--no-slot-save-auto")
+    from utils.llama_fork_settings import DISABLED_FLAG, supports_disk_cache
+
+    fork_disk_cache = probe_ok and supports_disk_cache(capabilities)
+    if probe_ok:
+        # These saved preferences are interpreted by Studio, so switching to a
+        # stock binary must not block a model's load in the extra-arguments editor.
+        flags = {
+            "--slot-save-auto": "Enable the Studio fork disk prompt cache for this model",
+            "--slot-save-max-mb": "Disk prompt-cache limit in MiB (fork builds only)",
+            **flags,
+            DISABLED_FLAG: "Disable the Studio fork disk prompt cache for this model",
+        }
+        switch_flags = list(dict.fromkeys([*switch_flags, "--slot-save-auto", DISABLED_FLAG]))
     return LlamaFlagCatalogResponse(
+        fork_disk_cache = fork_disk_cache,
         flags = {str(k): str(v) for k, v in flags.items()},
         managed = sorted_managed_flags(),
         switch_flags = [str(flag) for flag in switch_flags],

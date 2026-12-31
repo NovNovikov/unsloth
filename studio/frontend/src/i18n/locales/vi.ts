@@ -9518,6 +9518,10 @@ export const vi = {
       microBatchExceeds: "Lô vi mô lớn hơn kích thước lô, nên llama.cpp sẽ chạy ở {effective}. Hãy tăng kích thước lô để dùng {requested}.",
       ggufCacheRamHint: "Bộ nhớ máy chủ tính bằng MiB để lưu đệm trạng thái lời nhắc bị loại khỏi một slot (--cache-ram), để cuộc trò chuyện quay lại không phải xử lý lại. Để trống để dùng mặc định ({default}); 0 tắt và -1 bỏ giới hạn.",
       ggufCacheRamAria: "Kích thước bộ nhớ đệm lời nhắc trên máy chủ tính bằng MiB",
+      diskPromptCache: "Bộ nhớ đệm lời nhắc trên đĩa",
+      diskPromptCacheHint: "Bật theo mặc định: ghi ảnh chụp gia tăng sau 15 giây không hoạt động. Ảnh chụp cũ bị xóa khi đạt giới hạn. Có hiệu lực sau khi tải lại mô hình.",
+      diskPromptCacheLimit: "Giới hạn bộ nhớ đệm đĩa (MiB)",
+      diskPromptCacheLimitHint: "Tổng kích thước tối đa của bộ nhớ đệm dùng chung. Ảnh chụp cũ bị xóa để không vượt giới hạn. Để trống dùng 10000 MiB; 0 là không giới hạn. Mỗi mô hình áp dụng giới hạn của mình cho thư mục dùng chung.",
     },
     parallel: {
       ggufHint: "Số slot giải mã (--parallel) cho các yêu cầu đồng thời. Để trống để dùng mặc định của máy chủ. Nhiều slot hơn sẽ chia sẻ vùng ngữ cảnh và dùng nhiều VRAM hơn.",

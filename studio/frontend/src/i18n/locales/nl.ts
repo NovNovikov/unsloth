@@ -9592,6 +9592,10 @@ export const nl = {
       microBatchExceeds: "De microbatch is groter dan de batchgrootte, dus llama.cpp draait met {effective}. Verhoog de batchgrootte om {requested} te gebruiken.",
       ggufCacheRamHint: "Hostgeheugen in MiB voor het cachen van promptstatus die uit een slot is verwijderd (--cache-ram), zodat een terugkerend gesprek niet opnieuw wordt verwerkt. Leeg laten voor de standaard ({default}); 0 schakelt het uit en -1 heft de limiet op.",
       ggufCacheRamAria: "Grootte host-promptcache in MiB",
+      diskPromptCache: "Promptcache op schijf",
+      diskPromptCacheHint: "Standaard ingeschakeld: incrementele snapshots worden na 15 seconden inactiviteit opgeslagen. Bij de limiet worden de oudste verwijderd. Geldt nadat het model opnieuw is geladen.",
+      diskPromptCacheLimit: "Limiet schijfcache (MiB)",
+      diskPromptCacheLimitHint: "Maximale totale grootte van de gedeelde cache. Oude snapshots worden verwijderd om binnen de limiet te blijven. Leeg gebruikt 10000 MiB; 0 betekent onbeperkt. Elk model past zijn limiet toe op de gedeelde map.",
     },
     parallel: {
       ggufHint: "Decodeerslots (--parallel) voor gelijktijdige verzoeken. Leeg laten voor de serverstandaard. Meer slots delen de contextpool en gebruiken meer VRAM.",

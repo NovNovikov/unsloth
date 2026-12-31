@@ -9231,6 +9231,10 @@ export const fr = {
       microBatchExceeds: "Le micro-lot est plus grand que la taille de lot : llama.cpp s'exécutera donc à {effective}. Augmentez la taille de lot pour utiliser {requested}.",
       ggufCacheRamHint: "Mémoire hôte en MiB pour mettre en cache l'état des prompts évincés d'un emplacement (--cache-ram), pour qu'une conversation reprise ne soit pas retraitée. Laissez vide pour la valeur par défaut ({default}) ; 0 le désactive et -1 lève la limite.",
       ggufCacheRamAria: "Taille du cache de prompts hôte en MiB",
+      diskPromptCache: "Cache des prompts sur disque",
+      diskPromptCacheHint: "Activé par défaut : des instantanés incrémentiels sont écrits après 15 secondes d’inactivité. Les plus anciens sont supprimés à la limite du cache. S’applique après le rechargement du modèle.",
+      diskPromptCacheLimit: "Limite du cache sur disque (MiB)",
+      diskPromptCacheLimitHint: "Taille totale maximale du cache partagé. Les instantanés les plus anciens sont supprimés pour respecter la limite. Vide utilise 10000 MiB ; 0 signifie sans limite. Chaque modèle applique sa limite au dossier partagé.",
     },
     parallel: {
       ggufHint: "Emplacements de décodage (--parallel) pour les requêtes simultanées. Laissez vide pour la valeur par défaut du serveur. Plus d'emplacements partagent le pool de contexte et utilisent plus de VRAM.",

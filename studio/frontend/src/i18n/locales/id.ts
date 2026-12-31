@@ -9524,6 +9524,10 @@ export const id = {
       microBatchExceeds: "Micro-batch lebih besar dari ukuran batch, sehingga llama.cpp akan berjalan pada {effective}. Naikkan ukuran batch untuk menggunakan {requested}.",
       ggufCacheRamHint: "Memori host dalam MiB untuk menyimpan cache status prompt yang dikeluarkan dari slot (--cache-ram), sehingga percakapan yang dilanjutkan tidak diproses ulang. Biarkan kosong untuk default ({default}); 0 menonaktifkannya dan -1 menghapus batasnya.",
       ggufCacheRamAria: "Ukuran cache prompt host dalam MiB",
+      diskPromptCache: "Cache prompt di disk",
+      diskPromptCacheHint: "Aktif secara default: snapshot inkremental ditulis setelah 15 detik tidak aktif. Snapshot lama dihapus saat batas tercapai. Berlaku setelah model dimuat ulang.",
+      diskPromptCacheLimit: "Batas cache disk (MiB)",
+      diskPromptCacheLimitHint: "Ukuran total maksimum cache bersama. Snapshot lama dihapus agar tetap dalam batas. Kosong berarti 10000 MiB; 0 berarti tanpa batas. Setiap model menerapkan batasnya ke folder bersama.",
     },
     parallel: {
       ggufHint: "Slot dekode (--parallel) untuk permintaan bersamaan. Biarkan kosong untuk default server. Lebih banyak slot berbagi kumpulan konteks dan menggunakan lebih banyak VRAM.",

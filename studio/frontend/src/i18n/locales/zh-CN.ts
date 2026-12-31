@@ -8944,6 +8944,10 @@ export const zhCN = {
       microBatchExceeds: "微批大于批大小，因此 llama.cpp 将以 {effective} 运行。如需使用 {requested}，请提高批大小。",
       ggufCacheRamHint: "用于缓存从槽位中移出的提示词状态的主机内存（MiB）（--cache-ram），这样重新回到的对话无需重新处理。留空使用默认值（{default}）；0 表示禁用，-1 表示不限制。",
       ggufCacheRamAria: "主机提示词缓存大小（MiB）",
+      diskPromptCache: "磁盘提示词缓存",
+      diskPromptCacheHint: "默认启用：空闲 15 秒后写入增量快照。达到容量上限时删除较旧的快照。重新加载模型后生效。",
+      diskPromptCacheLimit: "磁盘缓存上限（MiB）",
+      diskPromptCacheLimitHint: "共享磁盘缓存的总容量上限。系统会删除较旧的快照以保持在上限内。留空使用 10000 MiB；0 表示不限。每个模型将自己的上限应用于共享目录。",
     },
     parallel: {
       ggufHint: "用于并发请求的解码槽位（--parallel）。留空使用服务器默认值。槽位越多，共享的上下文池越多，VRAM 占用也越多。",

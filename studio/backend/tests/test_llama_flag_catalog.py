@@ -43,6 +43,21 @@ def test_a_parsed_catalogue_is_returned(monkeypatch):
     assert "--numa" in result.flags
 
 
+
+@pytest.mark.parametrize("supported", [True, False])
+def test_saved_fork_preferences_survive_switching_binaries(monkeypatch, supported):
+    from utils.llama_fork_settings import DISABLED_FLAG, DISK_CACHE_FLAGS
+
+    flags = dict.fromkeys(DISK_CACHE_FLAGS, "supported") if supported else {"--top-k": "sampling"}
+    caps = {"found": True, "flags": flags, "switch_flags": ["--slot-save-auto"] if supported else []}
+    result = _call(monkeypatch, caps)
+    assert result.fork_disk_cache is supported
+    assert result.switch_flags.count("--slot-save-auto") == 1
+    assert result.switch_flags.count(DISABLED_FLAG) == 1
+    assert "--slot-save-max-mb" in result.flags
+    assert DISABLED_FLAG not in flags  # don't add Studio-only options to the native probe memo
+
+
 def test_a_failed_probe_is_unverifiable_not_empty_of_flags(monkeypatch):
     # probe_ok False means 'cannot check': every argument must be let through.
     result = _call(monkeypatch, {}, raises = True)

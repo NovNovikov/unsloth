@@ -9222,6 +9222,10 @@ export const de = {
       microBatchExceeds: "Der Micro-Batch ist größer als die Batch-Größe, daher läuft llama.cpp mit {effective}. Erhöhe die Batch-Größe, um {requested} zu nutzen.",
       ggufCacheRamHint: "Host-Speicher in MiB zum Zwischenspeichern von Prompt-Zuständen, die aus einem Slot verdrängt wurden (--cache-ram), damit eine fortgesetzte Unterhaltung nicht neu verarbeitet wird. Leer lassen für den Standard ({default}); 0 deaktiviert ihn, -1 hebt die Grenze auf.",
       ggufCacheRamAria: "Größe des Host-Prompt-Caches in MiB",
+      diskPromptCache: "Prompt-Cache auf der Festplatte",
+      diskPromptCacheHint: "Standardmäßig an: Inkrementelle Snapshots werden nach 15 Sekunden Leerlauf geschrieben. Beim Erreichen des Limits werden ältere Snapshots gelöscht. Gilt nach dem erneuten Laden des Modells.",
+      diskPromptCacheLimit: "Limit für den Festplatten-Cache (MiB)",
+      diskPromptCacheLimitHint: "Gesamtlimit des gemeinsamen Caches. Ältere Snapshots werden gelöscht, um es einzuhalten. Leer bedeutet 10000 MiB, 0 bedeutet unbegrenzt. Jedes Modell wendet sein Limit auf den gemeinsamen Ordner an.",
     },
     parallel: {
       ggufHint: "Dekodier-Slots (--parallel) für gleichzeitige Anfragen. Leer lassen für den Serverstandard. Mehr Slots teilen sich den Kontext-Pool und benötigen mehr VRAM.",

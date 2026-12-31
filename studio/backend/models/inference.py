@@ -2702,6 +2702,9 @@ class LlamaFlagCatalogResponse(BaseModel):
     would reject a flag that works, or accept one that does not exist.
     """
 
+    fork_disk_cache: bool = Field(
+        False, description = "The installed llama-server supports the Studio fork disk cache",
+    )
     flags: dict[str, str] = Field(
         default_factory = dict,
         description = "Flag name -> its help text, e.g. {'--top-k': 'top-k sampling ...'}",

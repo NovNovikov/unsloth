@@ -2773,8 +2773,10 @@ def test_a_request_that_cannot_reset_still_replays_its_rolling_boundary(monkeypa
     assert llama_cpp._sticky_compaction_boundary("t1", can_reset = True) == 0
 
 
-def test_degraded_archive_replays_existing_rolling_boundary(monkeypatch):
+@pytest.mark.parametrize("archive_available", [True, False])
+def test_degraded_archive_replays_existing_rolling_boundary(monkeypatch, archive_available):
     from core.inference import checkpoint, llama_cpp
+    from core.rag import conversation_archive
 
     stored = [
         {"role": "user", "content": "q"},
@@ -2786,6 +2788,7 @@ def test_degraded_archive_replays_existing_rolling_boundary(monkeypatch):
     monkeypatch.setattr(checkpoint, "CONTEXT_POLICY", "checkpoint")
     monkeypatch.setattr(llama_cpp, "_archive_is_degraded", lambda: True)
     monkeypatch.setattr(llama_cpp, "_archive_write_failed", lambda: True)
+    monkeypatch.setattr(conversation_archive, "can_archive", lambda _thread_id: archive_available)
     depth, is_checkpoint, manual = llama_cpp._sticky_compaction_details("t1", can_reset = True)
     assert (depth, is_checkpoint, manual) == (6, False, False)
 
@@ -2794,18 +2797,24 @@ def test_degraded_archive_replays_existing_rolling_boundary(monkeypatch):
 
     monkeypatch.setattr(checkpoint, "fit_checkpoint_context", unexpected_checkpoint)
     messages = _thread(pad = 12, chars = 400) + [{"role": "user", "content": "continue"}]
-    _, truncation = llama_cpp._fit_context(
+    fitted, truncation = llama_cpp._fit_context(
         messages, context_length = 1200, max_tokens = 200,
         count_tokens = count, can_reset = True, sticky_dropped = depth,
         sticky_is_checkpoint = False, context_policy = "checkpoint",
     )
     assert truncation["fits"] is True
     assert not truncation.get("checkpoint")
-    _, expected = llama_cpp.fit_rolling_context(
+    fitter = llama_cpp.fit_rolling_context
+    if not archive_available:
+        # Upstream retains excerpts of dropped user turns if they cannot be archived.
+        from functools import partial
+        fitter = partial(checkpoint.fit_keeping_requests, fitter)
+    expected_fit, expected = fitter(
         messages, context_length = 1200, max_tokens = 200,
         count_tokens = count, sticky_dropped = depth,
     )
-    assert truncation["dropped_messages"] == expected["dropped_messages"]
+    assert fitted == expected_fit
+    assert truncation == expected
 
 
 def test_a_rolling_boundary_never_reaches_the_checkpoint_replay(monkeypatch):

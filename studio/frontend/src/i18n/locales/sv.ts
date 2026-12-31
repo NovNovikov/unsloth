@@ -9365,6 +9365,10 @@ export const sv = {
       microBatchExceeds: "Mikrobatchen är större än batchstorleken, så llama.cpp körs med {effective}. Höj batchstorleken för att använda {requested}.",
       ggufCacheRamHint: "Värdminne i MiB för att cachelagra prompttillstånd som tagits bort från en plats (--cache-ram), så att en återkommande konversation inte bearbetas igen. Lämna tomt för standard ({default}); 0 stänger av det och -1 tar bort gränsen.",
       ggufCacheRamAria: "Värdens promptcachestorlek i MiB",
+      diskPromptCache: "Promptcache på disk",
+      diskPromptCacheHint: "På som standard: inkrementella ögonblicksbilder sparas efter 15 sekunders inaktivitet. När gränsen nås tas de äldsta bort. Gäller när modellen läses in igen.",
+      diskPromptCacheLimit: "Gräns för diskcache (MiB)",
+      diskPromptCacheLimitHint: "Maximal total storlek på den delade cachen. Äldre ögonblicksbilder tas bort för att hålla gränsen. Tomt fält ger 10000 MiB, 0 betyder obegränsat. Varje modell använder sin gräns för den delade mappen.",
     },
     parallel: {
       ggufHint: "Avkodningsplatser (--parallel) för samtidiga begäranden. Lämna tomt för serverns standard. Fler platser delar på kontextpoolen och använder mer VRAM.",

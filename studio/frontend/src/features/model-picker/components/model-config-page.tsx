@@ -2491,10 +2491,18 @@ function GgufAdvancedSettings({
   const [diskCacheSupported, setDiskCacheSupported] = useState(false);
   useEffect(() => {
     let active = true;
-    loadLlamaFlagCatalog().then((catalog) => {
-      if (active) setDiskCacheSupported(Boolean(catalog?.probeOk && catalog.flags["--slot-save-auto"]));
-    });
-    return () => { active = false; };
+    const reload = () => {
+      setDiskCacheSupported(false);
+      void loadLlamaFlagCatalog().then((catalog) => {
+        if (active) setDiskCacheSupported(Boolean(catalog?.forkDiskCache));
+      });
+    };
+    reload();
+    const unsubscribe = subscribeLlamaFlagCatalog(reload);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
   const llamaBackend = useLlamaCppBackend();
   const speculativeMode = config.speculativeType ?? speculativeFallback;
@@ -2879,7 +2887,7 @@ function GgufAdvancedSettings({
             <div className="flex min-w-0 items-center gap-1.5">
               <span className={LABEL_CLASS}>{t("modelConfigPage.checkpoints.label")}</span>
               <InfoHint>
-                {t("modelConfigPage.checkpoints.hint", { default: 3 })}
+                {t("modelConfigPage.checkpoints.hint", { default: diskCacheSupported ? 3 : CTX_CHECKPOINTS_LLAMA_DEFAULT })}
               </InfoHint>
             </div>
             <input
@@ -2888,7 +2896,7 @@ function GgufAdvancedSettings({
               max={CTX_CHECKPOINTS_MAX}
               step={1}
               value={config.ctxCheckpoints ?? ""}
-              placeholder="3"
+              placeholder={diskCacheSupported ? "3" : t("modelConfigPage.common.autoPlaceholder")}
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === "") {
@@ -2914,7 +2922,7 @@ function GgufAdvancedSettings({
             <div className="flex min-w-0 items-center gap-1.5">
               <span className={LABEL_CLASS}>{t("modelConfigPage.batch.cacheRam")}</span>
               <InfoHint>
-                {t("modelConfigPage.batch.ggufCacheRamHint", { default: 0 })}
+                {t("modelConfigPage.batch.ggufCacheRamHint", { default: diskCacheSupported ? 0 : CACHE_RAM_LLAMA_DEFAULT })}
               </InfoHint>
             </div>
             <input
@@ -2923,7 +2931,7 @@ function GgufAdvancedSettings({
               max={CACHE_RAM_MAX}
               step={1}
               value={config.cacheRam ?? ""}
-              placeholder="0"
+              placeholder={diskCacheSupported ? "0" : t("modelConfigPage.common.autoPlaceholder")}
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === "") {

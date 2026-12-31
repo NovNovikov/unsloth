@@ -615,13 +615,15 @@ export function GeneralTab() {
         <SignedInDevicesRow />
       </StudioVersionSection>
 
-      <SettingsSection title="NovNovikov/llama.cpp">
-        <SettingsRow label="Обновления llama.cpp" description="Проверить коммит ветки unsloth/llama-b13171" below={forkCheckMessage || undefined}>
-          <Button variant="outline" size="sm" disabled={forkChecking} onClick={() => void checkFork()}>
-            Проверить
-          </Button>
-        </SettingsRow>
-      </SettingsSection>
+      {isOwner && (
+        <SettingsSection title="NovNovikov/llama.cpp">
+          <SettingsRow label="Обновления llama.cpp" description="Проверить коммит ветки unsloth/llama-b13171" below={forkCheckMessage || undefined}>
+            <Button variant="outline" size="sm" disabled={forkChecking} onClick={() => void checkFork()}>
+              Проверить
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      )}
       <SettingsSection title={t("settings.general.display.title")}>
         <SettingsRow
           label={t("settings.appearance.language.label")}

@@ -12,6 +12,7 @@ export type LlamaFlagCatalog = {
   defaultParallelSlots: number;
   parallelSlotsClamped: boolean;
   probeOk: boolean;
+  forkDiskCache?: boolean;
 };
 
 type ApiLlamaFlagCatalog = {
@@ -23,6 +24,7 @@ type ApiLlamaFlagCatalog = {
   default_parallel_slots?: number;
   parallel_slots_clamped?: boolean;
   probe_ok?: boolean;
+  fork_disk_cache?: boolean;
 };
 
 const CATALOG_TTL_MS = 60_000;
@@ -124,6 +126,7 @@ export function loadLlamaFlagCatalog(): Promise<LlamaFlagCatalog | null> {
         defaultParallelSlots: body.default_parallel_slots ?? 0,
         parallelSlotsClamped: Boolean(body.parallel_slots_clamped),
         probeOk: Boolean(body.probe_ok),
+        forkDiskCache: Boolean(body.fork_disk_cache),
       };
       if (generation !== catalogGeneration) {
         return null;

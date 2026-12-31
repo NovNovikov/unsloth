@@ -9048,6 +9048,10 @@ export const ko = {
       microBatchExceeds: "마이크로 배치가 배치 크기보다 커서 llama.cpp는 {effective}(으)로 실행합니다. {requested}을(를) 사용하려면 배치 크기를 늘리세요.",
       ggufCacheRamHint: "슬롯에서 밀려난 프롬프트 상태를 캐시하는 호스트 메모리(MiB)로(--cache-ram), 대화로 돌아왔을 때 다시 처리하지 않도록 합니다. 비워 두면 기본값({default})이고, 0이면 꺼지며 -1이면 제한이 없어집니다.",
       ggufCacheRamAria: "호스트 프롬프트 캐시 크기(MiB)",
+      diskPromptCache: "디스크 프롬프트 캐시",
+      diskPromptCacheHint: "기본으로 켜져 있습니다. 15초 동안 유휴 상태이면 증분 스냅샷을 저장하고, 한도에 도달하면 오래된 스냅샷을 삭제합니다. 모델을 다시 불러올 때 적용됩니다.",
+      diskPromptCacheLimit: "디스크 캐시 한도(MiB)",
+      diskPromptCacheLimitHint: "공유 캐시의 최대 전체 크기입니다. 한도를 맞추기 위해 오래된 스냅샷을 삭제합니다. 비워 두면 10000 MiB, 0은 무제한입니다. 각 모델의 한도가 공유 폴더에 적용됩니다.",
     },
     parallel: {
       ggufHint: "동시 요청을 위한 디코딩 슬롯 수입니다(--parallel). 비워 두면 서버 기본값을 사용합니다. 슬롯이 많을수록 컨텍스트 풀을 나눠 쓰고 VRAM을 더 사용합니다.",

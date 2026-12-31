@@ -9514,6 +9514,10 @@ export const tr = {
       microBatchExceeds: "Mikro toplu iş, toplu iş boyutundan büyük, bu yüzden llama.cpp {effective} ile çalışacak. {requested} kullanmak için toplu iş boyutunu artırın.",
       ggufCacheRamHint: "Bir yuvadan çıkarılan istem durumunu önbelleğe almak için MiB cinsinden ana makine belleği (--cache-ram); böylece geri dönen bir konuşma yeniden işlenmez. Varsayılan için ({default}) boş bırakın; 0 kapatır, -1 sınırı kaldırır.",
       ggufCacheRamAria: "MiB cinsinden ana makine istem önbelleği boyutu",
+      diskPromptCache: "Disk istem önbelleği",
+      diskPromptCacheHint: "Varsayılan olarak açık: 15 saniye boşta kaldıktan sonra artımlı anlık görüntüler yazılır. Sınıra ulaşıldığında en eskiler silinir. Model yeniden yüklendiğinde uygulanır.",
+      diskPromptCacheLimit: "Disk önbelleği sınırı (MiB)",
+      diskPromptCacheLimitHint: "Paylaşılan önbelleğin toplam boyut sınırı. Sınıra uymak için eski anlık görüntüler silinir. Boş bırakılırsa 10000 MiB kullanılır; 0 sınırsızdır. Her model kendi sınırını paylaşılan klasöre uygular.",
     },
     parallel: {
       ggufHint: "Eşzamanlı istekler için kod çözme yuvaları (--parallel). Sunucu varsayılanı için boş bırakın. Daha fazla yuva bağlam havuzunu paylaşır ve daha fazla VRAM kullanır.",

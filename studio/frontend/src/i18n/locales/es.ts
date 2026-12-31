@@ -9204,6 +9204,10 @@ export const es = {
       microBatchExceeds: "El microlote es mayor que el tamaño de lote, así que llama.cpp usará {effective}. Sube el tamaño de lote para usar {requested}.",
       ggufCacheRamHint: "Memoria del host en MiB para guardar en caché el estado de prompt expulsado de una ranura (--cache-ram), de modo que una conversación que se retoma no se vuelve a procesar. Déjalo en blanco para usar el valor predeterminado ({default}); 0 lo desactiva y -1 quita el límite.",
       ggufCacheRamAria: "Tamaño de la caché de prompts del host en MiB",
+      diskPromptCache: "Caché de prompts en disco",
+      diskPromptCacheHint: "Activada por defecto: se escriben instantáneas incrementales tras 15 segundos de inactividad. Al alcanzar el límite se eliminan las más antiguas. Se aplica al volver a cargar el modelo.",
+      diskPromptCacheLimit: "Límite de la caché en disco (MiB)",
+      diskPromptCacheLimitHint: "Tamaño total máximo de la caché compartida. Se eliminan las instantáneas antiguas para respetarlo. Vacío usa 10000 MiB; 0 elimina el límite. Cada modelo aplica su límite a la carpeta compartida.",
     },
     parallel: {
       ggufHint: "Ranuras de decodificación (--parallel) para solicitudes simultáneas. Déjalo en blanco para usar el valor predeterminado del servidor. Más ranuras comparten el contexto disponible y usan más VRAM.",
