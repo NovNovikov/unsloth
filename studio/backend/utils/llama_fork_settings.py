@@ -7,6 +7,7 @@ import sys
 
 import structlog
 
+from core.inference.llama_server_args import _flag_name
 from utils.native_path_leases import child_env_without_native_path_secret
 from utils.paths.storage_roots import cache_root
 
@@ -41,7 +42,7 @@ logger = structlog.get_logger(__name__)
 def supports_disk_cache(caps):
     return bool(
         caps.get("help_probe_ok", True)
-        and DISK_CACHE_FLAGS <= (caps.get("flags") or {}).keys()
+        and DISK_CACHE_FLAGS <= {_flag_name(flag) for flag in caps.get("flags") or {}}
     )
 
 
@@ -50,12 +51,12 @@ def _without_flags(argv, switches, values):
     i = 0
     while i < len(argv):
         token = argv[i]
-        flag, eq, _ = token.partition("=")
+        flag = _flag_name(token)
         if flag in switches:
             i += 1
         elif flag in values:
             i += 1
-            if not eq and i < len(argv) and not re.match(r"^-[A-Za-z-]", argv[i]):
+            if "=" not in token and i < len(argv) and _flag_name(argv[i]) is None:
                 i += 1
         else:
             result.append(token)
@@ -64,7 +65,7 @@ def _without_flags(argv, switches, values):
 
 
 def _flag_present(argv, *flags):
-    return any(token.split("=", 1)[0] in flags for token in argv)
+    return any(_flag_name(token) in flags for token in argv)
 
 
 def _env_override(env, name):
@@ -102,7 +103,9 @@ def cache_launch(argv, env, caps):
     """Apply the disk cache policy to one actual spawn, not to the retry recipe."""
     supported = supports_disk_cache(caps)
     enabled = (
-        supported and DISABLED_FLAG not in argv and not competing_disk_cache(argv, env)
+        supported
+        and not _flag_present(argv, DISABLED_FLAG)
+        and not competing_disk_cache(argv, env)
     )
     if enabled:
         directory = cache_root() / "llama-fork-disk-cache"
@@ -133,13 +136,13 @@ def cache_launch(argv, env, caps):
         pass
     command = _without_flags(argv, {DISABLED_FLAG}, {"--slot-save-path"})
     command += ["--slot-save-path", str(directory)]
-    if "--slot-save-auto" not in command:
+    if not _flag_present(command, "--slot-save-auto"):
         command.append("--slot-save-auto")
     if not _flag_present(command, "--slot-save-max-mb") and not _env_override(
         env, _LIMIT_ENV
     ):
         command += ["--slot-save-max-mb", str(_DEFAULT_LIMIT_MIB)]
-    if "--slot-save-incremental" not in command:
+    if not _flag_present(command, "--slot-save-incremental"):
         command.append("--slot-save-incremental")
     if not _flag_present(command, "--slot-save-idle-seconds") and not _env_override(
         env, _IDLE_ENV

@@ -195,3 +195,40 @@ def test_other_disk_cache_from_environment_is_not_overridden(monkeypatch, tmp_pa
     )
     assert settings.disk_cache_catalog(env)["fork_disk_cache_competing_env"] is True
     assert "other cache" not in repr(settings.disk_cache_catalog(env))
+
+
+@pytest.mark.parametrize(
+    "opt_out", ["--no-slot-save-auto", "--no_slot_save_auto", "--cache_disk"]
+)
+def test_accepted_underscore_flags_follow_the_same_launch_policy(
+    monkeypatch, tmp_path, opt_out
+):
+    from core.inference.llama_server_args import validate_extra_args
+
+    monkeypatch.setattr(settings, "cache_root", lambda: tmp_path)
+    custom = [
+        "--slot_save_auto",
+        "--slot_save_max_mb",
+        "128",
+        "--slot_save_idle_seconds",
+        "-1",
+        "--slot_save_incremental",
+    ]
+    validated = validate_extra_args(custom)
+    child, _, enabled = settings.cache_launch(["server", *validated], {}, _caps())
+    assert enabled
+    assert child == [
+        "server",
+        *custom,
+        "--slot-save-path",
+        str(tmp_path / "llama-fork-disk-cache"),
+    ]
+    competing = opt_out == "--cache_disk"
+    addition = [opt_out, "explicit cache"] if competing else [opt_out]
+    child, _, enabled = settings.cache_launch(
+        ["server", *validate_extra_args([*custom, *addition])], {}, _caps()
+    )
+    assert not enabled
+    assert child == (["server", *addition] if competing else ["server"])
+    with pytest.raises(ValueError, match="managed by Unsloth Studio"):
+        validate_extra_args(["--slot_save_path", "not an override"])

@@ -15,7 +15,7 @@ import { InferenceEnginePicker } from "./inference-engines";
 import { engineForModel, ggufOnManagedEngine, isGgufEngine } from "@/lib/managed-engine";
 import { looksLikeLocalPath } from "@/lib/local-path";
 import { modelDisplayName } from "../model-config/model-identity";
-import { diskCacheLimit, diskCacheState, withDiskCacheLimit } from "../model-config/disk-cache-args";
+import { diskCacheLimit, diskCacheState, withDiskCacheEnabled, withDiskCacheLimit } from "../model-config/disk-cache-args";
 import {
   cachedStagedDims,
   rememberStagedDims,
@@ -2862,11 +2862,9 @@ function GgufAdvancedSettings({
               aria-label={t("modelConfigPage.batch.diskPromptCache")}
               disabled={!diskCacheSupported || extraArgsHydrating || diskCache.blockedBy !== null}
               checked={diskCache.enabled}
-              onCheckedChange={(checked) => {
-                const args = (config.llamaExtraArgs ?? []).filter((arg) => arg !== "--slot-save-auto" && arg !== "--no-slot-save-auto");
-                if (!checked) args.push("--no-slot-save-auto");
-                update({ llamaExtraArgs: args.length ? args : null });
-              }}
+              onCheckedChange={(checked) =>
+                update({ llamaExtraArgs: withDiskCacheEnabled(config.llamaExtraArgs, checked) })
+              }
             />
           </div>
 
