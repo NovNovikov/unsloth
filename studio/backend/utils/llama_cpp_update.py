@@ -270,8 +270,26 @@ def _llama_install_root(binary: Optional[str]) -> Optional[Path]:
     )
 
 
+def _source_checkout_ancestor(binary: str) -> bool:
+    """An empty .git mount or placeholder is not a source checkout."""
+    for parent in Path(binary).resolve().parents:
+        marker = parent / ".git"
+        try:
+            if (marker / "HEAD").is_file():
+                return True
+            if marker.is_file():
+                with marker.open(encoding = "utf-8") as fp:
+                    prefix, colon, directory = fp.readline(4096).strip().partition(":")
+                if prefix == "gitdir" and colon and directory.strip():
+                    if (parent / directory.strip() / "HEAD").is_file():
+                        return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def _source_build_status(binary: str, *, force_refresh: bool) -> Optional[dict]:
-    if any((parent / ".git").exists() for parent in Path(binary).resolve().parents):
+    if _source_checkout_ancestor(binary):
         return None
     res = _resolve_prebuilt_for_host(force_refresh = force_refresh)
     if not res or not res.get("prebuilt_available"):

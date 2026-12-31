@@ -9181,7 +9181,8 @@ export const en = {
       diskPromptCache: "Disk prompt cache",
       diskPromptCacheHint: "Enabled by default: incremental snapshots, written after 15 seconds of idle time. Old snapshots are evicted at the disk size limit. Applies after model reload.",
       diskPromptCacheLimit: "Disk cache limit (MiB)",
-      diskPromptCacheLimitHint: "Maximum total size of the shared disk cache. Old snapshots are evicted to stay within this limit. Empty uses 10000 MiB; 0 means no limit. Each model applies its configured limit to the shared cache.",
+      diskPromptCacheBlocked: "Disabled because {setting} selects another disk cache.",
+      diskPromptCacheLimitHint: "Maximum total size of the shared disk cache. Old snapshots are evicted to stay within this limit. Empty uses {limit} MiB; 0 means no limit. Each model applies its configured limit to the shared cache.",
     },
     parallel: {
       ggufHint: "Decode slots (--parallel) for concurrent requests. Leave blank for the server default. More slots share the context pool and use more VRAM.",

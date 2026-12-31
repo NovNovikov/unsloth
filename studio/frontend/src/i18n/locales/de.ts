@@ -9225,7 +9225,8 @@ export const de = {
       diskPromptCache: "Prompt-Cache auf der Festplatte",
       diskPromptCacheHint: "Standardmäßig an: Inkrementelle Snapshots werden nach 15 Sekunden Leerlauf geschrieben. Beim Erreichen des Limits werden ältere Snapshots gelöscht. Gilt nach dem erneuten Laden des Modells.",
       diskPromptCacheLimit: "Limit für den Festplatten-Cache (MiB)",
-      diskPromptCacheLimitHint: "Gesamtlimit des gemeinsamen Caches. Ältere Snapshots werden gelöscht, um es einzuhalten. Leer bedeutet 10000 MiB, 0 bedeutet unbegrenzt. Jedes Modell wendet sein Limit auf den gemeinsamen Ordner an.",
+      diskPromptCacheBlocked: "Deaktiviert, weil {setting} einen anderen Festplatten-Cache auswählt.",
+      diskPromptCacheLimitHint: "Gesamtlimit des gemeinsamen Caches. Ältere Snapshots werden gelöscht, um es einzuhalten. Leer bedeutet {limit} MiB, 0 bedeutet unbegrenzt. Jedes Modell wendet sein Limit auf den gemeinsamen Ordner an.",
     },
     parallel: {
       ggufHint: "Dekodier-Slots (--parallel) für gleichzeitige Anfragen. Leer lassen für den Serverstandard. Mehr Slots teilen sich den Kontext-Pool und benötigen mehr VRAM.",

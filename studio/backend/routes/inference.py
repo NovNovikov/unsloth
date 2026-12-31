@@ -27943,7 +27943,7 @@ async def get_llama_flags(
         flags = {}
         switch_flags = []
         probe_ok = False
-    from utils.llama_fork_settings import DISABLED_FLAG, supports_disk_cache
+    from utils.llama_fork_settings import DISABLED_FLAG, disk_cache_catalog, supports_disk_cache
 
     fork_disk_cache = probe_ok and supports_disk_cache(capabilities)
     if probe_ok:
@@ -27958,6 +27958,7 @@ async def get_llama_flags(
         switch_flags = list(dict.fromkeys([*switch_flags, "--slot-save-auto", DISABLED_FLAG]))
     return LlamaFlagCatalogResponse(
         fork_disk_cache = fork_disk_cache,
+        **(disk_cache_catalog(os.environ) if fork_disk_cache else {}),
         flags = {str(k): str(v) for k, v in flags.items()},
         managed = sorted_managed_flags(),
         switch_flags = [str(flag) for flag in switch_flags],

@@ -158,3 +158,40 @@ def test_actual_load_model_launch_uses_fork_defaults_and_preserves_overrides(
         token in override
         for token in settings.DISK_CACHE_FLAGS | {settings.DISABLED_FLAG}
     )
+
+
+def test_model_disk_settings_win_over_environment_before_defaults(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(settings, "cache_root", lambda: tmp_path)
+    env = {
+        "LLAMA_ARG_SLOT_SAVE_MAX_MB": "128",
+        "LLAMA_ARG_SLOT_SAVE_IDLE_SECONDS": "-1",
+    }
+    child, child_env, enabled = settings.cache_launch(["server"], env, _caps())
+    assert enabled
+    assert "--slot-save-max-mb" not in child and "--slot-save-idle-seconds" not in child
+    assert child_env == env
+    assert settings.disk_cache_catalog(env) == {
+        "fork_disk_cache_competing_env": False,
+        "fork_disk_cache_env_max_mib": 128,
+        "fork_disk_cache_env_idle_s": -1,
+    }
+
+    explicit = ["server", "--slot-save-max-mb", "2048", "--slot-save-idle-seconds", "0"]
+    child, child_env, enabled = settings.cache_launch(explicit, env, _caps())
+    assert enabled and child_env == env
+    assert child[child.index("--slot-save-max-mb") + 1] == "2048"
+    assert child[child.index("--slot-save-idle-seconds") + 1] == "0"
+
+
+def test_other_disk_cache_from_environment_is_not_overridden(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "cache_root", lambda: tmp_path)
+    env = {"LLAMA_ARG_CACHE_DISK": "other cache", "LLAMA_ARG_SLOT_SAVE_AUTO": "true"}
+    assert settings.cache_launch(["server", "--slot-save-auto"], env, _caps()) == (
+        ["server"],
+        {"LLAMA_ARG_CACHE_DISK": "other cache"},
+        False,
+    )
+    assert settings.disk_cache_catalog(env)["fork_disk_cache_competing_env"] is True
+    assert "other cache" not in repr(settings.disk_cache_catalog(env))

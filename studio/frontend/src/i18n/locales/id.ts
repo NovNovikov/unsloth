@@ -9527,7 +9527,8 @@ export const id = {
       diskPromptCache: "Cache prompt di disk",
       diskPromptCacheHint: "Aktif secara default: snapshot inkremental ditulis setelah 15 detik tidak aktif. Snapshot lama dihapus saat batas tercapai. Berlaku setelah model dimuat ulang.",
       diskPromptCacheLimit: "Batas cache disk (MiB)",
-      diskPromptCacheLimitHint: "Ukuran total maksimum cache bersama. Snapshot lama dihapus agar tetap dalam batas. Kosong berarti 10000 MiB; 0 berarti tanpa batas. Setiap model menerapkan batasnya ke folder bersama.",
+      diskPromptCacheBlocked: "Dinonaktifkan karena {setting} memilih cache disk yang lain.",
+      diskPromptCacheLimitHint: "Ukuran total maksimum cache bersama. Snapshot lama dihapus agar tetap dalam batas. Kosong berarti {limit} MiB; 0 berarti tanpa batas. Setiap model menerapkan batasnya ke folder bersama.",
     },
     parallel: {
       ggufHint: "Slot dekode (--parallel) untuk permintaan bersamaan. Biarkan kosong untuk default server. Lebih banyak slot berbagi kumpulan konteks dan menggunakan lebih banyak VRAM.",

@@ -9014,7 +9014,8 @@ export const ja = {
       diskPromptCache: "ディスク上のプロンプトキャッシュ",
       diskPromptCacheHint: "既定で有効です。15 秒間操作がないと増分スナップショットが書き込まれ、上限に達すると古いものから削除されます。モデルの再読み込み後に適用されます。",
       diskPromptCacheLimit: "ディスクキャッシュの上限 (MiB)",
-      diskPromptCacheLimitHint: "共有キャッシュ全体の最大サイズです。上限を超えないよう古いスナップショットが削除されます。空欄は 10000 MiB、0 は無制限です。各モデルの設定は共有フォルダーに適用されます。",
+      diskPromptCacheBlocked: "{setting} で別のディスクキャッシュが選択されているため無効です。",
+      diskPromptCacheLimitHint: "共有キャッシュ全体の最大サイズです。上限を超えないよう古いスナップショットが削除されます。空欄は {limit} MiB、0 は無制限です。各モデルの設定は共有フォルダーに適用されます。",
     },
     parallel: {
       ggufHint: "同時リクエスト用のデコードスロットです (--parallel)。空欄にするとサーバーのデフォルトになります。スロットを増やすと、コンテキストプールを共有し、VRAM を多く使います。",

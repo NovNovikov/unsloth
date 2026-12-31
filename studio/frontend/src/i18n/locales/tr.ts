@@ -9517,7 +9517,8 @@ export const tr = {
       diskPromptCache: "Disk istem önbelleği",
       diskPromptCacheHint: "Varsayılan olarak açık: 15 saniye boşta kaldıktan sonra artımlı anlık görüntüler yazılır. Sınıra ulaşıldığında en eskiler silinir. Model yeniden yüklendiğinde uygulanır.",
       diskPromptCacheLimit: "Disk önbelleği sınırı (MiB)",
-      diskPromptCacheLimitHint: "Paylaşılan önbelleğin toplam boyut sınırı. Sınıra uymak için eski anlık görüntüler silinir. Boş bırakılırsa 10000 MiB kullanılır; 0 sınırsızdır. Her model kendi sınırını paylaşılan klasöre uygular.",
+      diskPromptCacheBlocked: "{setting} başka bir disk önbelleği seçtiği için devre dışı.",
+      diskPromptCacheLimitHint: "Paylaşılan önbelleğin toplam boyut sınırı. Sınıra uymak için eski anlık görüntüler silinir. Boş bırakılırsa {limit} MiB kullanılır; 0 sınırsızdır. Her model kendi sınırını paylaşılan klasöre uygular.",
     },
     parallel: {
       ggufHint: "Eşzamanlı istekler için kod çözme yuvaları (--parallel). Sunucu varsayılanı için boş bırakın. Daha fazla yuva bağlam havuzunu paylaşır ve daha fazla VRAM kullanır.",

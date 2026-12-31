@@ -9209,7 +9209,8 @@ export const it = {
       diskPromptCache: "Cache dei prompt su disco",
       diskPromptCacheHint: "Attiva per impostazione predefinita: le istantanee incrementali vengono scritte dopo 15 secondi di inattività. Al raggiungimento del limite vengono eliminate le più vecchie. Valida dopo aver ricaricato il modello.",
       diskPromptCacheLimit: "Limite della cache su disco (MiB)",
-      diskPromptCacheLimitHint: "Dimensione totale massima della cache condivisa. Le istantanee più vecchie vengono eliminate per rispettare il limite. Vuoto usa 10000 MiB; 0 significa senza limite. Ogni modello applica il proprio limite alla cartella condivisa.",
+      diskPromptCacheBlocked: "Disattivata perché {setting} seleziona un’altra cache su disco.",
+      diskPromptCacheLimitHint: "Dimensione totale massima della cache condivisa. Le istantanee più vecchie vengono eliminate per rispettare il limite. Vuoto usa {limit} MiB; 0 significa senza limite. Ogni modello applica il proprio limite alla cartella condivisa.",
     },
     parallel: {
       ggufHint: "Slot di decodifica (--parallel) per le richieste simultanee. Lascia vuoto per il predefinito del server. Più slot condividono il pool di contesto e usano più VRAM.",

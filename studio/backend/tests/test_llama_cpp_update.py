@@ -1660,3 +1660,29 @@ def test_an_update_on_the_same_backend_adds_no_note(monkeypatch, tmp_path):
         "message"
     ]
     assert "Automatic backend selection" not in job["message"], job["message"]
+
+
+@pytest.mark.parametrize("marker", ["empty", "checkout", "worktree"])
+def test_source_update_ignores_placeholder_dotgit_but_protects_real_checkout(monkeypatch, tmp_path, marker):
+    binary = tmp_path / "llama.cpp" / "build" / "bin" / "llama-server"
+    binary.parent.mkdir(parents = True)
+    binary.touch()
+    root = binary.parents[2]
+    git_marker = root / ".git"
+    if marker == "worktree":
+        worktree_gitdir = tmp_path / "parent-git" / "worktrees" / "custom"
+        worktree_gitdir.mkdir(parents = True)
+        (worktree_gitdir / "HEAD").write_text("ref: refs/heads/custom\n")
+        git_marker.write_text("gitdir: ../parent-git/worktrees/custom\n")
+    else:
+        git_marker.mkdir()
+        if marker == "checkout":
+            (git_marker / "HEAD").write_text("ref: refs/heads/custom\n")
+
+    probed = []
+    def no_prebuilt(**kwargs):
+        probed.append(kwargs)
+        return None
+    monkeypatch.setattr(upd, "_resolve_prebuilt_for_host", no_prebuilt)
+    assert upd._source_build_status(str(binary), force_refresh = True) is None
+    assert bool(probed) == (marker == "empty")

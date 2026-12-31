@@ -13,6 +13,10 @@ from utils.paths.storage_roots import cache_root
 REPO = "https://github.com/NovNovikov/llama.cpp.git"
 BRANCH = "unsloth/llama-b13171"
 DISABLED_FLAG = "--no-slot-save-auto"
+_LIMIT_ENV = "LLAMA_ARG_SLOT_SAVE_MAX_MB"
+_IDLE_ENV = "LLAMA_ARG_SLOT_SAVE_IDLE_SECONDS"
+_DEFAULT_LIMIT_MIB = 10000
+_DEFAULT_IDLE_S = 15
 DISK_CACHE_FLAGS = frozenset(
     {
         "--slot-save-auto",
@@ -51,7 +55,7 @@ def _without_flags(argv, switches, values):
             i += 1
         elif flag in values:
             i += 1
-            if not eq and i < len(argv) and not argv[i].startswith("--"):
+            if not eq and i < len(argv) and not re.match(r"^-[A-Za-z-]", argv[i]):
                 i += 1
         else:
             result.append(token)
@@ -63,14 +67,42 @@ def _flag_present(argv, *flags):
     return any(token.split("=", 1)[0] in flags for token in argv)
 
 
+def _env_override(env, name):
+    if sys.platform == "win32":
+        value = next((v for k, v in env.items() if k.upper() == name), "")
+    else:
+        value = env.get(name, "")
+    return value.strip()
+
+
+def competing_disk_cache(argv, env):
+    return _flag_present(argv, "--cache-disk", "-cdisk") or bool(
+        _env_override(env, "LLAMA_ARG_CACHE_DISK")
+    )
+
+
+def _int_override(env, name, minimum):
+    raw = _env_override(env, name)
+    if not re.fullmatch(r"[+-]?\d{1,10}", raw):
+        return None
+    value = int(raw)
+    return value if minimum <= value <= 2147483647 else None
+
+
+def disk_cache_catalog(env):
+    # Never publish a cache path or arbitrary environment text.
+    return {
+        "fork_disk_cache_competing_env": competing_disk_cache((), env),
+        "fork_disk_cache_env_max_mib": _int_override(env, _LIMIT_ENV, 0),
+        "fork_disk_cache_env_idle_s": _int_override(env, _IDLE_ENV, -1),
+    }
+
+
 def cache_launch(argv, env, caps):
     """Apply the disk cache policy to one actual spawn, not to the retry recipe."""
     supported = supports_disk_cache(caps)
     enabled = (
-        supported
-        and DISABLED_FLAG not in argv
-        and not _flag_present(argv, "--cache-disk", "-cdisk")
-        and not env.get("LLAMA_ARG_CACHE_DISK", "").strip()
+        supported and DISABLED_FLAG not in argv and not competing_disk_cache(argv, env)
     )
     if enabled:
         directory = cache_root() / "llama-fork-disk-cache"
@@ -103,12 +135,16 @@ def cache_launch(argv, env, caps):
     command += ["--slot-save-path", str(directory)]
     if "--slot-save-auto" not in command:
         command.append("--slot-save-auto")
-    if not _flag_present(command, "--slot-save-max-mb"):
-        command += ["--slot-save-max-mb", "10000"]
+    if not _flag_present(command, "--slot-save-max-mb") and not _env_override(
+        env, _LIMIT_ENV
+    ):
+        command += ["--slot-save-max-mb", str(_DEFAULT_LIMIT_MIB)]
     if "--slot-save-incremental" not in command:
         command.append("--slot-save-incremental")
-    if not _flag_present(command, "--slot-save-idle-seconds"):
-        command += ["--slot-save-idle-seconds", "15"]
+    if not _flag_present(command, "--slot-save-idle-seconds") and not _env_override(
+        env, _IDLE_ENV
+    ):
+        command += ["--slot-save-idle-seconds", str(_DEFAULT_IDLE_S)]
     return command, env, True
 
 

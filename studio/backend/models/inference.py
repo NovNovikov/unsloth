@@ -2705,6 +2705,9 @@ class LlamaFlagCatalogResponse(BaseModel):
     fork_disk_cache: bool = Field(
         False, description = "The installed llama-server supports the Studio fork disk cache",
     )
+    fork_disk_cache_competing_env: bool = False
+    fork_disk_cache_env_max_mib: Optional[int] = None
+    fork_disk_cache_env_idle_s: Optional[int] = None
     flags: dict[str, str] = Field(
         default_factory = dict,
         description = "Flag name -> its help text, e.g. {'--top-k': 'top-k sampling ...'}",

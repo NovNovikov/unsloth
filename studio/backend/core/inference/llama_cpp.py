@@ -53753,7 +53753,7 @@ class LlamaCppBackend:
                 raise LlamaServerNotFoundError(LLAMA_SERVER_NOT_FOUND_DETAIL)
 
             server_caps = _launch_caps(binary)
-            from utils.llama_fork_settings import supports_disk_cache
+            from utils.llama_fork_settings import competing_disk_cache, supports_disk_cache
 
             # Price the fork's defaults before the upstream memory/slot planner,
             # so retries may still trim them and explicit controls still win.
@@ -53761,10 +53761,9 @@ class LlamaCppBackend:
                 if (
                     cache_ram is None
                     and server_caps.get("supports_cache_ram")
-                    and not _extra_args_set_any_flag(extra_args, _CACHE_RAM_FLAGS | {"--cache-disk", "-cdisk"})
-                    and not any(os.environ.get(key, "").strip() for key in (
-                        "LLAMA_ARG_CACHE_RAM", "LLAMA_ARG_CACHE_DISK",
-                    ))
+                    and not _extra_args_set_any_flag(extra_args, _CACHE_RAM_FLAGS)
+                    and not competing_disk_cache(extra_args or (), os.environ)
+                    and not os.environ.get("LLAMA_ARG_CACHE_RAM", "").strip()
                 ):
                     cache_ram = 0
                 if (
@@ -68332,6 +68331,7 @@ class LlamaCppBackend:
                 _auto_ckpt_emitted = _emit_auto_ctx_checkpoints(cmd)
                 if (
                     supports_disk_cache(server_caps)
+                    and not competing_disk_cache(extra_args or (), env)
                     and server_caps.get("supports_cache_idle_slots")
                     and not _extra_args_set_any_flag(
                         [*cmd, *(extra_args or ())], {"--no-cache-idle-slots", "--cache-idle-slots"}

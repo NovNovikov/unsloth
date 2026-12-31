@@ -9368,7 +9368,8 @@ export const sv = {
       diskPromptCache: "Promptcache på disk",
       diskPromptCacheHint: "På som standard: inkrementella ögonblicksbilder sparas efter 15 sekunders inaktivitet. När gränsen nås tas de äldsta bort. Gäller när modellen läses in igen.",
       diskPromptCacheLimit: "Gräns för diskcache (MiB)",
-      diskPromptCacheLimitHint: "Maximal total storlek på den delade cachen. Äldre ögonblicksbilder tas bort för att hålla gränsen. Tomt fält ger 10000 MiB, 0 betyder obegränsat. Varje modell använder sin gräns för den delade mappen.",
+      diskPromptCacheBlocked: "Avstängd eftersom {setting} väljer en annan diskcache.",
+      diskPromptCacheLimitHint: "Maximal total storlek på den delade cachen. Äldre ögonblicksbilder tas bort för att hålla gränsen. Tomt fält ger {limit} MiB, 0 betyder obegränsat. Varje modell använder sin gräns för den delade mappen.",
     },
     parallel: {
       ggufHint: "Avkodningsplatser (--parallel) för samtidiga begäranden. Lämna tomt för serverns standard. Fler platser delar på kontextpoolen och använder mer VRAM.",

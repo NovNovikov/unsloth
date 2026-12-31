@@ -13,6 +13,9 @@ export type LlamaFlagCatalog = {
   parallelSlotsClamped: boolean;
   probeOk: boolean;
   forkDiskCache?: boolean;
+  forkDiskCacheCompetingEnv?: boolean;
+  forkDiskCacheEnvMaxMib?: number | null;
+  forkDiskCacheEnvIdleS?: number | null;
 };
 
 type ApiLlamaFlagCatalog = {
@@ -25,6 +28,9 @@ type ApiLlamaFlagCatalog = {
   parallel_slots_clamped?: boolean;
   probe_ok?: boolean;
   fork_disk_cache?: boolean;
+  fork_disk_cache_competing_env?: boolean;
+  fork_disk_cache_env_max_mib?: number | null;
+  fork_disk_cache_env_idle_s?: number | null;
 };
 
 const CATALOG_TTL_MS = 60_000;
@@ -127,6 +133,9 @@ export function loadLlamaFlagCatalog(): Promise<LlamaFlagCatalog | null> {
         parallelSlotsClamped: Boolean(body.parallel_slots_clamped),
         probeOk: Boolean(body.probe_ok),
         forkDiskCache: Boolean(body.fork_disk_cache),
+        forkDiskCacheCompetingEnv: Boolean(body.fork_disk_cache_competing_env),
+        forkDiskCacheEnvMaxMib: body.fork_disk_cache_env_max_mib,
+        forkDiskCacheEnvIdleS: body.fork_disk_cache_env_idle_s,
       };
       if (generation !== catalogGeneration) {
         return null;

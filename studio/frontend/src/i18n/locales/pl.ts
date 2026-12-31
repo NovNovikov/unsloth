@@ -9578,7 +9578,8 @@ export const pl = {
       diskPromptCache: "Dyskowa pamięć podręczna promptów",
       diskPromptCacheHint: "Domyślnie włączona: migawki przyrostowe są zapisywane po 15 sekundach bezczynności. Po osiągnięciu limitu usuwane są najstarsze migawki. Zmiana obowiązuje po ponownym wczytaniu modelu.",
       diskPromptCacheLimit: "Limit pamięci podręcznej na dysku (MiB)",
-      diskPromptCacheLimitHint: "Maksymalny łączny rozmiar współdzielonej pamięci podręcznej. Starsze migawki są usuwane, by nie przekroczyć limitu. Puste pole to 10000 MiB, a 0 oznacza brak limitu. Każdy model stosuje swój limit do wspólnego folderu.",
+      diskPromptCacheBlocked: "Wyłączono, ponieważ {setting} wybiera inną dyskową pamięć podręczną.",
+      diskPromptCacheLimitHint: "Maksymalny łączny rozmiar współdzielonej pamięci podręcznej. Starsze migawki są usuwane, by nie przekroczyć limitu. Puste pole to {limit} MiB, a 0 oznacza brak limitu. Każdy model stosuje swój limit do wspólnego folderu.",
     },
     parallel: {
       ggufHint: "Sloty dekodowania (--parallel) dla równoczesnych żądań. Pozostaw puste, aby użyć wartości domyślnej serwera. Więcej slotów dzieli pulę kontekstu i zużywa więcej VRAM.",

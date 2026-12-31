@@ -25,3 +25,15 @@ export function withDiskCacheLimit(args: readonly string[] | null | undefined, l
   if (limit !== null) result.push(MAX_FLAG, String(limit));
   return result.length ? result : null;
 }
+
+export function diskCacheState(
+  args: readonly string[] | null | undefined,
+  supported: boolean,
+  competingEnv: boolean,
+): { enabled: boolean; blockedBy: string | null } {
+  const competingArg = args?.map((arg) => arg.split("=", 1)[0]).find(
+    (arg) => arg === "--cache-disk" || arg === "-cdisk",
+  );
+  const blockedBy = competingArg ?? (competingEnv ? "LLAMA_ARG_CACHE_DISK" : null);
+  return { enabled: supported && blockedBy === null && !args?.includes("--no-slot-save-auto"), blockedBy };
+}

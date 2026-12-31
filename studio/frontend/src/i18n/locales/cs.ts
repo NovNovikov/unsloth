@@ -9540,7 +9540,8 @@ export const cs = {
       diskPromptCache: "Disková mezipaměť promptů",
       diskPromptCacheHint: "Ve výchozím stavu zapnuto: přírůstkové snímky se zapisují po 15 sekundách nečinnosti. Při dosažení limitu se odstraňují starší snímky. Platí po opětovném načtení modelu.",
       diskPromptCacheLimit: "Limit diskové mezipaměti (MiB)",
-      diskPromptCacheLimitHint: "Celkový limit sdílené mezipaměti. Starší snímky se odstraňují, aby se dodržel. Prázdné pole znamená 10000 MiB, 0 znamená bez omezení. Každý model uplatní svůj limit na sdílenou složku.",
+      diskPromptCacheBlocked: "Vypnuto, protože {setting} vybírá jinou diskovou mezipaměť.",
+      diskPromptCacheLimitHint: "Celkový limit sdílené mezipaměti. Starší snímky se odstraňují, aby se dodržel. Prázdné pole znamená {limit} MiB, 0 znamená bez omezení. Každý model uplatní svůj limit na sdílenou složku.",
     },
     parallel: {
       ggufHint: "Dekódovací sloty (--parallel) pro souběžné požadavky. Ponecháte-li prázdné, použije se výchozí hodnota serveru. Více slotů sdílí fond kontextu a spotřebuje více VRAM.",

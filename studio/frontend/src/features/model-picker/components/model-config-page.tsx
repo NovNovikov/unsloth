@@ -15,7 +15,7 @@ import { InferenceEnginePicker } from "./inference-engines";
 import { engineForModel, ggufOnManagedEngine, isGgufEngine } from "@/lib/managed-engine";
 import { looksLikeLocalPath } from "@/lib/local-path";
 import { modelDisplayName } from "../model-config/model-identity";
-import { diskCacheLimit, withDiskCacheLimit } from "../model-config/disk-cache-args";
+import { diskCacheLimit, diskCacheState, withDiskCacheLimit } from "../model-config/disk-cache-args";
 import {
   cachedStagedDims,
   rememberStagedDims,
@@ -2488,22 +2488,29 @@ function GgufAdvancedSettings({
   const t = useT();
   const batchAdviceId = useId();
   const ubatchAdviceId = useId();
-  const [diskCacheSupported, setDiskCacheSupported] = useState(false);
+  const [diskCacheCatalog, setDiskCacheCatalog] = useState<LlamaFlagCatalog | null>(null);
   useEffect(() => {
-    let active = true;
+    let generation = 0;
     const reload = () => {
-      setDiskCacheSupported(false);
+      const current = ++generation;
+      setDiskCacheCatalog(null);
       void loadLlamaFlagCatalog().then((catalog) => {
-        if (active) setDiskCacheSupported(Boolean(catalog?.forkDiskCache));
+        if (current === generation) setDiskCacheCatalog(catalog);
       });
     };
     reload();
     const unsubscribe = subscribeLlamaFlagCatalog(reload);
     return () => {
-      active = false;
+      generation++;
       unsubscribe();
     };
   }, []);
+  const diskCacheSupported = Boolean(diskCacheCatalog?.forkDiskCache);
+  const diskCache = diskCacheState(
+    config.llamaExtraArgs, diskCacheSupported, Boolean(diskCacheCatalog?.forkDiskCacheCompetingEnv),
+  );
+  const diskLimitDefault = diskCacheCatalog?.forkDiskCacheEnvMaxMib ?? 10000;
+  const diskIdleOverride = diskCacheCatalog?.forkDiskCacheEnvIdleS;
   const llamaBackend = useLlamaCppBackend();
   const speculativeMode = config.speculativeType ?? speculativeFallback;
   const drafterKinds = useDrafterKinds(engramSource);
@@ -2842,13 +2849,19 @@ function GgufAdvancedSettings({
           <div className={ROW_CLASS}>
             <div className="flex min-w-0 items-center gap-1.5">
               <span className={LABEL_CLASS}>{t("modelConfigPage.batch.diskPromptCache")}</span>
-              <InfoHint>{t("modelConfigPage.batch.diskPromptCacheHint")}</InfoHint>
+              <InfoHint>
+                {diskCache.blockedBy !== null
+                  ? t("modelConfigPage.batch.diskPromptCacheBlocked", { setting: diskCache.blockedBy })
+                  : diskIdleOverride != null
+                    ? <code>LLAMA_ARG_SLOT_SAVE_IDLE_SECONDS={diskIdleOverride}</code>
+                    : t("modelConfigPage.batch.diskPromptCacheHint")}
+              </InfoHint>
             </div>
             <Switch
               className="shrink-0"
               aria-label={t("modelConfigPage.batch.diskPromptCache")}
-              disabled={!diskCacheSupported || extraArgsHydrating}
-              checked={diskCacheSupported && !config.llamaExtraArgs?.includes("--no-slot-save-auto")}
+              disabled={!diskCacheSupported || extraArgsHydrating || diskCache.blockedBy !== null}
+              checked={diskCache.enabled}
               onCheckedChange={(checked) => {
                 const args = (config.llamaExtraArgs ?? []).filter((arg) => arg !== "--slot-save-auto" && arg !== "--no-slot-save-auto");
                 if (!checked) args.push("--no-slot-save-auto");
@@ -2860,7 +2873,7 @@ function GgufAdvancedSettings({
           <div className={ROW_CLASS}>
             <div className="flex min-w-0 items-center gap-1.5">
               <span className={LABEL_CLASS}>{t("modelConfigPage.batch.diskPromptCacheLimit")}</span>
-              <InfoHint>{t("modelConfigPage.batch.diskPromptCacheLimitHint")}</InfoHint>
+              <InfoHint>{t("modelConfigPage.batch.diskPromptCacheLimitHint", { limit: diskLimitDefault })}</InfoHint>
             </div>
             <input
               type="number"
@@ -2868,8 +2881,8 @@ function GgufAdvancedSettings({
               max={2147483647}
               step={1}
               value={diskCacheLimit(config.llamaExtraArgs) ?? ""}
-              placeholder="10000"
-              disabled={!diskCacheSupported || extraArgsHydrating || config.llamaExtraArgs?.includes("--no-slot-save-auto")}
+              placeholder={String(diskLimitDefault)}
+              disabled={!diskCache.enabled || extraArgsHydrating}
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === "") {
@@ -2922,7 +2935,7 @@ function GgufAdvancedSettings({
             <div className="flex min-w-0 items-center gap-1.5">
               <span className={LABEL_CLASS}>{t("modelConfigPage.batch.cacheRam")}</span>
               <InfoHint>
-                {t("modelConfigPage.batch.ggufCacheRamHint", { default: diskCacheSupported ? 0 : CACHE_RAM_LLAMA_DEFAULT })}
+                {t("modelConfigPage.batch.ggufCacheRamHint", { default: diskCacheSupported && diskCache.blockedBy === null ? 0 : CACHE_RAM_LLAMA_DEFAULT })}
               </InfoHint>
             </div>
             <input
@@ -2931,7 +2944,7 @@ function GgufAdvancedSettings({
               max={CACHE_RAM_MAX}
               step={1}
               value={config.cacheRam ?? ""}
-              placeholder={diskCacheSupported ? "0" : t("modelConfigPage.common.autoPlaceholder")}
+              placeholder={diskCacheSupported && diskCache.blockedBy === null ? "0" : t("modelConfigPage.common.autoPlaceholder")}
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === "") {

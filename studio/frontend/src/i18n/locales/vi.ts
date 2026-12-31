@@ -9521,7 +9521,8 @@ export const vi = {
       diskPromptCache: "Bộ nhớ đệm lời nhắc trên đĩa",
       diskPromptCacheHint: "Bật theo mặc định: ghi ảnh chụp gia tăng sau 15 giây không hoạt động. Ảnh chụp cũ bị xóa khi đạt giới hạn. Có hiệu lực sau khi tải lại mô hình.",
       diskPromptCacheLimit: "Giới hạn bộ nhớ đệm đĩa (MiB)",
-      diskPromptCacheLimitHint: "Tổng kích thước tối đa của bộ nhớ đệm dùng chung. Ảnh chụp cũ bị xóa để không vượt giới hạn. Để trống dùng 10000 MiB; 0 là không giới hạn. Mỗi mô hình áp dụng giới hạn của mình cho thư mục dùng chung.",
+      diskPromptCacheBlocked: "Đã tắt vì {setting} chọn một bộ nhớ đệm đĩa khác.",
+      diskPromptCacheLimitHint: "Tổng kích thước tối đa của bộ nhớ đệm dùng chung. Ảnh chụp cũ bị xóa để không vượt giới hạn. Để trống dùng {limit} MiB; 0 là không giới hạn. Mỗi mô hình áp dụng giới hạn của mình cho thư mục dùng chung.",
     },
     parallel: {
       ggufHint: "Số slot giải mã (--parallel) cho các yêu cầu đồng thời. Để trống để dùng mặc định của máy chủ. Nhiều slot hơn sẽ chia sẻ vùng ngữ cảnh và dùng nhiều VRAM hơn.",
