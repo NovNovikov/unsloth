@@ -316,3 +316,61 @@ def test_the_clamp_is_read_from_the_same_helper_the_load_uses(monkeypatch):
         staticmethod(lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no binary"))),
     )
     assert inference_route._parallel_slots_are_clamped() is False
+
+@pytest.mark.parametrize("busy", ["running", "lock"])
+def test_flag_catalog_skips_both_native_probes_during_install(monkeypatch, busy):
+    import threading
+    from fastapi import HTTPException
+    from routes import inference as inference_route
+    from utils import llama_cpp_update as updater
+
+    monkeypatch.setattr(updater, "_job", {"state": "running" if busy == "running" else "idle"})
+    lock = threading.Lock()
+    if busy == "lock":
+        lock.acquire()
+    monkeypatch.setattr(updater, "_operation_lock", lock)
+
+    def fail():
+        raise AssertionError("Native probe ran during updater")
+
+    monkeypatch.setattr(inference_route, "_parallel_slots_are_clamped", fail)
+    monkeypatch.setattr(inference_route, "get_llama_cpp_backend", fail)
+    managed = asyncio.run(inference_route.get_llama_flags(managed_only=True, current_subject="test"))
+    assert not managed.probe_ok
+    assert "--parallel" in managed.managed
+    assert managed.default_parallel_slots == 1
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(inference_route.get_llama_flags(current_subject="test"))
+    assert exc.value.status_code == 409
+
+
+def test_catalogue_native_workers_hold_update_exclusion(monkeypatch):
+    import threading
+    from routes import inference as inference_route
+    from utils import llama_cpp_update as updater
+
+    monkeypatch.setattr(updater, "_job", {"state": "idle"})
+    lock = threading.Lock()
+    monkeypatch.setattr(updater, "_operation_lock", lock)
+    seen = []
+
+    def slots():
+        assert lock.locked()
+        assert updater._claim_operation(None) is False
+        seen.append("slots")
+        return False
+
+    class Backend:
+        @staticmethod
+        def probe_server_capabilities():
+            assert lock.locked()
+            assert updater._claim_operation(None) is False
+            seen.append("catalog")
+            return {"found": True, "flags": {"--top-k": "sampling"}}
+
+    monkeypatch.setattr(inference_route, "_parallel_slots_are_clamped", slots)
+    monkeypatch.setattr(inference_route, "get_llama_cpp_backend", Backend)
+    result = asyncio.run(inference_route.get_llama_flags(current_subject="test"))
+    assert result.probe_ok
+    assert seen == ["slots", "catalog"]
+    assert not lock.locked()

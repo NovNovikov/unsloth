@@ -27873,14 +27873,43 @@ def _parallel_slots_are_clamped() -> bool:
     return _effective_parallel_slots(2) == 1
 
 
+def _default_slots_probe(requested: int) -> tuple[int, bool]:
+    if requested <= 1:
+        return requested, _parallel_slots_are_clamped()
+    effective = _effective_parallel_slots(requested)
+    return effective, effective == 1
+
+
+def _guarded_default_slots_probe(requested: int) -> tuple[int, bool]:
+    from utils.llama_cpp_update import llama_binary_probe
+
+    with llama_binary_probe():
+        return _default_slots_probe(requested)
+
+
 async def _effective_default_slots(fastapi_request) -> tuple[int, bool]:
     """Threaded: a cold binary probe can take ten seconds."""
+    from utils.llama_cpp_update import LlamaBinaryBusy
+
     requested = _resolve_parallel_slots(_NoParallelRequest(), fastapi_request)
-    if requested <= 1:
-        # Still probe: the editor needs to know whether this build clamps.
-        return requested, await asyncio.to_thread(_parallel_slots_are_clamped)
-    effective = await asyncio.to_thread(_effective_parallel_slots, requested)
-    return effective, effective == 1
+    try:
+        return await asyncio.to_thread(_guarded_default_slots_probe, requested)
+    except LlamaBinaryBusy:
+        # Managed flag sanitization is still available while the binary is being
+        # replaced. Its eventual model load rechecks the effective slot count.
+        return requested, False
+
+
+def _probe_flag_catalog(requested_slots: int):
+    from utils.llama_cpp_update import llama_binary_probe
+
+    # Acquire and release in the worker itself: cancelling an HTTP request
+    # cannot release the guard while --help still has the executable mapped.
+    with llama_binary_probe():
+        # Slots and the flag map describe the same installation snapshot.
+        slots = _default_slots_probe(requested_slots)
+        backend = get_llama_cpp_backend()
+        return slots, type(backend).probe_server_capabilities()
 
 
 @router.get("/llama-flags", response_model = LlamaFlagCatalogResponse)
@@ -27896,10 +27925,9 @@ async def get_llama_flags(
     A failed probe answers ``probe_ok = false`` with no flags rather than erroring, so
     the editor degrades to "cannot verify" instead of blocking every argument.
 
-    ``managed_only`` skips the probe entirely. The denylist is Unsloth's own and needs
-    no binary to read, while the caller that needs it most is the panel sanitizing a
-    stored list before it becomes an explicit request: making that wait on a cold
-    ``--help`` would leave a legacy flag in the request for as long as the probe runs.
+    ``managed_only`` skips the flag-map probe; Studio owns its denylist. The
+    effective default slot count still consults the binary when it is safe to do
+    so, otherwise the requested default is returned and load rechecks it.
     """
     from core.inference.llama_server_args import (
         WINDOWS_COMMAND_LIMIT,
@@ -27908,7 +27936,10 @@ async def get_llama_flags(
         sorted_managed_flags,
     )
 
-    _default_slots, _slots_clamped = await _effective_default_slots(fastapi_request)
+    requested_slots = _resolve_parallel_slots(_NoParallelRequest(), fastapi_request)
+    _default_slots, _slots_clamped = requested_slots, False
+    if managed_only:
+        _default_slots, _slots_clamped = await _effective_default_slots(fastapi_request)
     limits = {
         "max_bytes": max_extra_args_bytes(),
         "windows_command_budget": (
@@ -27927,9 +27958,16 @@ async def get_llama_flags(
             probe_ok = False,
             **limits,
         )
+    from utils.llama_cpp_update import LlamaBinaryBusy
+
     try:
-        backend = get_llama_cpp_backend()
-        capabilities = await asyncio.to_thread(type(backend).probe_server_capabilities)
+        (_default_slots, _slots_clamped), capabilities = await asyncio.to_thread(
+            _probe_flag_catalog, requested_slots
+        )
+        limits.update(
+            default_parallel_slots = _default_slots,
+            parallel_slots_clamped = _slots_clamped,
+        )
         flags = capabilities.get("flags") or {}
         switch_flags = list(capabilities.get("switch_flags") or ())
         # A partial --help catalogue would mark later flags as typos.
@@ -27938,6 +27976,10 @@ async def get_llama_flags(
             and bool(flags)
             and bool(capabilities.get("help_probe_ok", True))
         )
+    except LlamaBinaryBusy as exc:
+        # Busy is transient, not evidence that the new binary lacks a flag.
+        # The client does not cache a non-success response.
+        raise HTTPException(status_code = 409, detail = str(exc)) from exc
     except Exception as exc:  # noqa: BLE001 -- an unverifiable flag is not a failed request
         logger.debug(f"llama-server flag catalogue unavailable: {exc}")
         flags = {}

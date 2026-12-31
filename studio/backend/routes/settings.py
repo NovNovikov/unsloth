@@ -1752,15 +1752,28 @@ async def purge_caches_endpoint(
     return CachePurgeResponse(**result)
 
 
+@_owner_settings_router.get("/llama-fork/check")
+def llama_fork_check_status(current_subject: str = Depends(get_current_subject)):
+    from utils.llama_cpp_update import llama_binary_busy
+
+    return {"busy": llama_binary_busy()}
+
+
 @_owner_settings_router.post("/llama-fork/check")
 def check_llama_fork(current_subject: str = Depends(get_current_subject)):
-    from utils.llama_fork_settings import fork_status
-    from utils.llama_cpp_update import _find_binary
-    binary = _find_binary()
-    if not binary:
-        raise HTTPException(status_code = 404, detail = "llama-server not found")
+    from utils.llama_fork_settings import fork_status, installed_fork_commit
+    from utils.llama_cpp_update import LlamaBinaryBusy, _find_binary, llama_binary_probe
+
     try:
-        return fork_status(binary)
+        with llama_binary_probe():
+            binary = _find_binary()
+            if not binary:
+                raise HTTPException(status_code = 404, detail = "llama-server not found")
+            installed = installed_fork_commit(binary)
+        # Git may time out. Do not keep the installer locked during network work.
+        return fork_status(installed)
+    except LlamaBinaryBusy as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from exc
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         raise HTTPException(status_code = 503, detail = str(exc)) from exc
 

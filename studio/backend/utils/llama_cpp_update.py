@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 import threading
-from contextlib import ExitStack, suppress
+from contextlib import ExitStack, contextmanager, suppress
 from pathlib import Path
 from typing import Optional
 
@@ -84,8 +84,38 @@ _JOB_ERROR = _flow.JOB_ERROR
 _job_lock = threading.Lock()
 # _operation_lock spans the whole operation; never hold _job_lock across network work.
 _operation_lock = threading.Lock()
+# Concurrent catalog/status requests serialize native reads, not fail each other.
+_external_probe_lock = threading.Lock()
 _job: dict = _flow.new_job()
 _ALREADY_RUNNING_MESSAGE = "Another Unsloth optimized llama.cpp install is already running."
+
+
+class LlamaBinaryBusy(RuntimeError):
+    """The managed executable cannot safely be inspected right now."""
+
+
+def llama_binary_busy() -> bool:
+    with _job_lock:
+        return _job["state"] == _JOB_RUNNING or _operation_lock.locked()
+
+
+@contextmanager
+def llama_binary_probe():
+    """Mutually exclude external native probes and managed install/switch workers.
+
+    The caller must complete all native executable work before leaving the guard.
+    Never put remote metadata lookups here, or take it from the update worker's
+    own model reload (that worker already owns the operation lock).
+    """
+    with _external_probe_lock:
+        with _job_lock:
+            if _job["state"] == _JOB_RUNNING or not _operation_lock.acquire(blocking = False):
+                raise LlamaBinaryBusy("llama.cpp is busy; retry after the current operation finishes.")
+        try:
+            yield
+        finally:
+            _operation_lock.release()
+
 
 _utcnow = _flow.utcnow
 _is_external_link = _flow.is_external_link

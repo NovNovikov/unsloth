@@ -107,7 +107,7 @@ def test_compares_compiled_commit_with_branch(monkeypatch, version):
         ]
     )
     monkeypatch.setattr(subprocess, "run", run)
-    assert not settings.fork_status("server")["update_available"]
+    assert not settings.fork_status(settings.installed_fork_commit("server"))["update_available"]
     assert run.call_args.args[0][2] == settings.REPO
 
 
@@ -232,3 +232,73 @@ def test_accepted_underscore_flags_follow_the_same_launch_policy(
     assert child == (["server", *addition] if competing else ["server"])
     with pytest.raises(ValueError, match="managed by Unsloth Studio"):
         validate_extra_args(["--slot_save_path", "not an override"])
+
+@pytest.mark.parametrize("busy", ["running", "lock"])
+def test_fork_check_rejects_active_updater_before_executable_access(monkeypatch, busy):
+    import threading
+    from fastapi import HTTPException
+    from routes import settings as routes
+    from utils import llama_cpp_update as updater
+
+    monkeypatch.setattr(updater, "_job", {"state": "running" if busy == "running" else "idle"})
+    lock = threading.Lock()
+    if busy == "lock":
+        lock.acquire()
+    monkeypatch.setattr(updater, "_operation_lock", lock)
+    find = Mock(side_effect=AssertionError("must not discover executable"))
+    monkeypatch.setattr(updater, "_find_binary", find)
+    assert routes.llama_fork_check_status("owner") == {"busy": True}
+    with pytest.raises(HTTPException) as exc:
+        routes.check_llama_fork("owner")
+    assert exc.value.status_code == 409
+    find.assert_not_called()
+
+
+def test_fork_check_native_probe_excludes_updater_but_remote_lookup_does_not(monkeypatch):
+    import threading
+    from routes import settings as routes
+    from utils import llama_cpp_update as updater
+
+    monkeypatch.setattr(updater, "_job", {"state": "idle"})
+    lock = threading.Lock()
+    monkeypatch.setattr(updater, "_operation_lock", lock)
+
+    def find():
+        assert lock.locked()
+        return "server.exe"
+
+    def run(argv, **kwargs):
+        if argv == ["server.exe", "--version"]:
+            assert lock.locked()
+            assert updater._claim_operation(None) is False
+            return Mock(returncode=0, stdout="", stderr="version: 9981 (4f9d318)")
+        assert argv[:2] == ["git", "ls-remote"]
+        assert not lock.locked()
+        assert updater._claim_operation(None) is True
+        lock.release()
+        return Mock(
+            returncode=0,
+            stdout="4f9d31843e5c76396eed80d59c01b2d72da9fd70\trefs/heads/unsloth/llama-b13171\n",
+        )
+
+    monkeypatch.setattr(updater, "_find_binary", find)
+    monkeypatch.setattr(subprocess, "run", run)
+    assert routes.check_llama_fork("owner")["update_available"] is False
+    assert not lock.locked()
+
+
+def test_failed_version_probe_releases_lock(monkeypatch):
+    import threading
+    from fastapi import HTTPException
+    from routes import settings as routes
+    from utils import llama_cpp_update as updater
+
+    monkeypatch.setattr(updater, "_job", {"state": "idle"})
+    lock = threading.Lock()
+    monkeypatch.setattr(updater, "_operation_lock", lock)
+    monkeypatch.setattr(updater, "_find_binary", lambda: "server.exe")
+    monkeypatch.setattr(settings, "installed_fork_commit", Mock(side_effect=OSError("locked")))
+    with pytest.raises(HTTPException) as exc:
+        routes.check_llama_fork("owner")
+    assert exc.value.status_code == 503
+    assert not lock.locked()

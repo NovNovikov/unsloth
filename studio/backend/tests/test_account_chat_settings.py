@@ -1738,3 +1738,16 @@ def test_sidebar_sections_merge_concurrent_row_placements(
         result = place("second", second)
     assert result["rowOrder"]["work"] == list(expected)
     assert place("first", first)["rowOrder"]["work"] == list(expected)
+
+
+def test_fork_check_routes_are_owner_only_and_busy_is_not_a_probe(client, monkeypatch):
+    from utils import llama_cpp_update as updater
+
+    monkeypatch.setattr(updater, "_job", {"state": "running"})
+    monkeypatch.setattr(updater, "_find_binary", lambda: pytest.fail("busy check found a binary"))
+    path = "/settings/llama-fork/check"
+    assert client.get(path).status_code == 403
+    assert client.post(path).status_code == 403
+    own = {"x-test-account": "unsloth"}
+    assert client.get(path, headers=own).json() == {"busy": True}
+    assert client.post(path, headers=own).status_code == 409

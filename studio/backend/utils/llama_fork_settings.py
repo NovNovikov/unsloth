@@ -151,7 +151,7 @@ def cache_launch(argv, env, caps):
     return command, env, True
 
 
-def fork_status(binary):
+def installed_fork_commit(binary):
     env = child_env_without_native_path_secret()
     no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     result = subprocess.run(
@@ -174,6 +174,12 @@ def fork_status(binary):
     )
     if result.returncode or not match:
         raise RuntimeError("Cannot determine the compiled llama-server commit")
+    return match.group(1).lower()
+
+
+def fork_status(installed):
+    env = child_env_without_native_path_secret()
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     remote = subprocess.run(
         ["git", "ls-remote", REPO, "refs/heads/" + BRANCH],
         capture_output=True,
@@ -191,7 +197,7 @@ def fork_status(binary):
     )
     if remote.returncode or not match_remote:
         raise RuntimeError("Cannot check the GitHub branch")
-    installed, latest = match.group(1).lower(), match_remote.group(1).lower()
+    latest = match_remote.group(1).lower()
     return {
         "installed": installed,
         "latest": latest[: len(installed)],

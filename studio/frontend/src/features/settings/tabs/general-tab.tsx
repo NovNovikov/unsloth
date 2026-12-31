@@ -289,11 +289,39 @@ export function GeneralTab() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [forkCheckMessage, setForkCheckMessage] = useState("");
   const [forkChecking, setForkChecking] = useState(false);
+  const [forkBusy, setForkBusy] = useState(false);
+  useEffect(() => {
+    if (!isOwner) return;
+    let active = true;
+    let pending = false;
+    const poll = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const response = await authFetch("/api/settings/llama-fork/check");
+        if (!response.ok) return;
+        const result = await response.json() as { busy: boolean };
+        if (active) setForkBusy(result.busy === true);
+      } catch {
+        // A failed status poll cannot authoritatively change the busy state.
+      } finally {
+        pending = false;
+      }
+    };
+    void poll();
+    const timer = setInterval(() => void poll(), 2000);
+    return () => { active = false; clearInterval(timer); };
+  }, [isOwner]);
   const checkFork = async () => {
+    if (forkBusy || forkChecking) return;
     setForkChecking(true);
     setForkCheckMessage("");
     try {
       const response = await authFetch("/api/settings/llama-fork/check", { method: "POST" });
+      if (response.status === 409) {
+        setForkBusy(true);
+        return;
+      }
       if (!response.ok) throw new Error("check failed");
       const result = await response.json() as { installed: string; latest: string; update_available: boolean };
       setForkCheckMessage(result.update_available
@@ -617,8 +645,8 @@ export function GeneralTab() {
 
       {isOwner && (
         <SettingsSection title="NovNovikov/llama.cpp">
-          <SettingsRow label="Обновления llama.cpp" description="Проверить коммит ветки unsloth/llama-b13171" below={forkCheckMessage || undefined}>
-            <Button variant="outline" size="sm" disabled={forkChecking} onClick={() => void checkFork()}>
+          <SettingsRow label="Обновления llama.cpp" description="Проверить коммит ветки unsloth/llama-b13171" below={forkBusy ? "llama.cpp занят. Дождитесь окончания операции." : (forkCheckMessage || undefined)}>
+            <Button variant="outline" size="sm" disabled={forkChecking || forkBusy} onClick={() => void checkFork()}>
               Проверить
             </Button>
           </SettingsRow>
