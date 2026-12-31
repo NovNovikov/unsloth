@@ -9336,15 +9336,17 @@ if ($LocalLlamaCppSrc) {
             $_identityPython = Join-Path $VenvDir "Scripts\python.exe"
             $_identityResult = ""
             try {
-                $_identityResult = (& $_identityPython -I -c 'import os, sys; print("same" if os.path.samefile(sys.argv[1], sys.argv[2]) else "different")' $ResolvedLocal $LlamaCppDir 2>$null | Out-String).Trim()
+                # No embedded quotes in the -c argument: Windows PowerShell
+                # 5.1's legacy native argument passing strips those quotes.
+                $_identityResult = (& $_identityPython -I -c 'import os, sys; print(int(os.path.samefile(sys.argv[1], sys.argv[2])))' $ResolvedLocal $LlamaCppDir 2>$null | Out-String).Trim()
                 $_identityExit = $LASTEXITCODE
             } catch {
                 $_identityExit = 1
             }
-            if ($_identityExit -ne 0 -or $_identityResult -notin @("same", "different")) {
+            if ($_identityExit -ne 0 -or $_identityResult -notin @("0", "1")) {
                 Exit-SetupFailure "Cannot distinguish the selected llama.cpp directory from the managed install. Neither directory was replaced."
             }
-            $LocalIsCanonical = ($_identityResult -eq "same")
+            $LocalIsCanonical = ($_identityResult -eq "1")
         }
     }
     foreach ($_cand in @(

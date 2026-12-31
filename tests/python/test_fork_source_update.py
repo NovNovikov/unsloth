@@ -353,8 +353,11 @@ def test_identity_probe_used_by_windows_setup_distinguishes_alias_from_other(tmp
     import sys
 
     code = (ROOT / "studio" / "setup.ps1").read_text()
-    probe = re.search(r"-I -c '(import os, sys; print\(\"same\"[^']+)' \$ResolvedLocal \$LlamaCppDir", code)
+    probe = re.search(r"-I -c '(import os, sys; print\(int\(os\.path\.samefile[^']+)' \$ResolvedLocal \$LlamaCppDir", code)
     assert probe is not None
+    assert '"' not in probe.group(1)  # PS 5.1 native-command quote handling
+    assert '$_identityResult -notin @("0", "1")' in code
+    assert '$LocalIsCanonical = ($_identityResult -eq "1")' in code
     physical = tmp_path / "physical"
     physical.mkdir()
     engine = physical / "llama.cpp"
@@ -364,9 +367,9 @@ def test_identity_probe_used_by_windows_setup_distinguishes_alias_from_other(tmp
     alias = tmp_path / "alias"
     alias.symlink_to(physical, target_is_directory=True)
     for left, right, expected in (
-        (engine, alias / "llama.cpp", "same"),
-        (engine, engine, "same"),
-        (engine, other, "different"),
+        (engine, alias / "llama.cpp", "1"),
+        (engine, engine, "1"),
+        (engine, other, "0"),
     ):
         result = subprocess.run(
             [sys.executable, "-I", "-c", probe.group(1), str(left), str(right)],
