@@ -84,6 +84,17 @@ for arg in "$@"; do
     esac
 done
 
+# A file-based install from the fork must not replace it with a PyPI build.
+case "$0" in
+    */install.sh|install.sh)
+        if [ "$STUDIO_LOCAL_INSTALL" != true ] && [ "$PACKAGE_NAME" = unsloth ] \
+            && [ -f "$(dirname "$0")/studio/fork_source.py" ]; then
+            step "install" "NovNovikov Studio is source-only. Run ./install.sh --local." "$C_ERR"
+            exit 2
+        fi
+        ;;
+esac
+
 case "${UNSLOTH_NO_TORCH:-}" in 1|true|TRUE|yes|YES|on|ON) _NO_TORCH_FLAG=true ;; esac
 case "${UNSLOTH_SKIP_AUTOSTART:-}" in 1|true|TRUE|yes|YES|on|ON) _SKIP_AUTOSTART=true ;; esac
 case "${UNSLOTH_ISOLATE_UV_CACHE:-}" in 1|true|TRUE|yes|YES|on|ON) _ISOLATE_UV_CACHE=true ;; esac

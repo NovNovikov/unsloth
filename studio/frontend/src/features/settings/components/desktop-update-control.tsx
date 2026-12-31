@@ -15,6 +15,14 @@ export function DesktopUpdateControl(): ReactElement | null {
   const t = useT();
   const update = useTauriUpdateController();
   if (!update) return null;
+  if (update.updatePolicyMode === "manual_source") {
+    return (
+      <SettingsRow
+        label="NovNovikov/unsloth · main"
+        description="Обновление из исходников: остановите Studio и запустите в её репозитории py -3 update_fork.py (Linux/macOS: python3 update_fork.py)."
+      />
+    );
+  }
 
   const checking = update.status === "checking";
   const inFlight =

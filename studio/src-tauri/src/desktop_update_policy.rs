@@ -7,12 +7,27 @@ const DESKTOP_RELEASE_TAG_PREFIX: &str = "v";
 const DESKTOP_UPDATER_MANIFEST_URL: &str =
     "https://github.com/unslothai/unsloth/releases/latest/download/latest.json";
 
+// The fork has no signed release channel. Never replace a custom build with
+// the official EXE or bootstrap/repair it via the official PyPI installer.
+pub(crate) const SOURCE_ONLY: bool = true;
+pub(crate) const SOURCE_UPDATE_HELP: &str =
+    "This fork is updated from NovNovikov/unsloth main. Stop Studio and run py -3 update_fork.py in the source checkout (python3 update_fork.py on Linux/macOS).";
+
+pub(crate) fn require_packaged_update_channel() -> Result<(), String> {
+    if SOURCE_ONLY {
+        Err(SOURCE_UPDATE_HELP.to_string())
+    } else {
+        Ok(())
+    }
+}
+
 #[allow(dead_code)]
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum DesktopUpdateMode {
     InApp,
     ManualLinuxPackage,
+    ManualSource,
 }
 
 #[derive(Debug, Serialize)]
@@ -148,6 +163,10 @@ fn validate_channel_metadata(
 }
 
 fn desktop_update_mode() -> DesktopUpdateMode {
+    if SOURCE_ONLY {
+        return DesktopUpdateMode::ManualSource;
+    }
+
     #[cfg(target_os = "linux")]
     {
         if std::env::var_os("APPIMAGE").is_some() || crate::debian_update::is_supported_install() {

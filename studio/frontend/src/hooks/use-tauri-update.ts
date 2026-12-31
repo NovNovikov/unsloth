@@ -43,7 +43,7 @@ export type UpdatePhase =
   | "shell_install"
   | "recovered_after_shell_failure";
 
-export type DesktopUpdatePolicyMode = "in_app" | "manual_linux_package";
+export type DesktopUpdatePolicyMode = "in_app" | "manual_linux_package" | "manual_source";
 
 interface DesktopUpdatePolicy {
   mode: DesktopUpdatePolicyMode;
@@ -72,8 +72,8 @@ export interface RetainedUpdateFailure {
 }
 
 const DEFAULT_UPDATE_POLICY: DesktopUpdatePolicy = {
-  mode: "in_app",
-  releasePageBaseUrl: "https://github.com/unslothai/unsloth/releases/tag/",
+  mode: "manual_source",
+  releasePageBaseUrl: "https://github.com/NovNovikov/unsloth/tree/",
   releaseTagPrefix: "v",
 };
 const STARTUP_UPDATE_CHECK_DELAY_MS = 5000;
@@ -226,7 +226,6 @@ export function useTauriUpdate(externalServerPort: number | null = null) {
       console.warn("Desktop update policy check failed:", e);
       const failSafePolicy: DesktopUpdatePolicy = {
         ...DEFAULT_UPDATE_POLICY,
-        mode: "manual_linux_package",
       };
       setUpdatePolicy(failSafePolicy);
       return { policy: failSafePolicy, resolved: false };
@@ -270,6 +269,13 @@ export function useTauriUpdate(externalServerPort: number | null = null) {
 
     try {
       const { policy, resolved } = await resolveUpdatePolicy();
+
+      if (policy.mode === "manual_source") {
+        updateRef.current = null;
+        replaceInfo(null);
+        updateStatus("idle");
+        return;
+      }
 
       if (policy.mode === "manual_linux_package") {
         // checkManualUpdate checks the real OS, so a guessed policy is safe.
@@ -389,6 +395,7 @@ export function useTauriUpdate(externalServerPort: number | null = null) {
       // start_backend_update spawns a mutating child, so retries need this gate.
       if (!(await crashCleanupReady())) return;
       const { policy } = await resolveUpdatePolicy();
+      if (policy.mode === "manual_source") return;
       if (policy.mode === "manual_linux_package") {
         const version = info?.version ?? updateRef.current?.version;
         if (!version) return;

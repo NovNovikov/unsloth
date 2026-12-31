@@ -28,6 +28,7 @@ type Listener = EventListenerOrEventListenerObject;
 
 interface HookHarnessOptions {
   failCheckAt?: number;
+  policyMode?: "in_app" | "manual_source";
   noUpdateAt?: number;
   tauri?: boolean;
   backendUpdate?: "completes" | "completes-silently" | "fails";
@@ -238,6 +239,7 @@ function hookHarness(
   t: TestContext,
   {
     failCheckAt,
+    policyMode = "in_app",
     noUpdateAt,
     tauri = true,
     backendUpdate = "fails",
@@ -322,7 +324,7 @@ function hookHarness(
       invoke: async (command: string) => {
         if (command === "desktop_update_policy") {
           return {
-            mode: "in_app",
+            mode: policyMode,
             releasePageBaseUrl: "https://example.com/",
             releaseTagPrefix: "v",
           };
@@ -624,4 +626,16 @@ test("web sessions do not schedule desktop update checks", (t) => {
   const hook = hookHarness(t, { tauri: false });
   assert.equal(hook.browser.activeTimers(), 0);
   assert.equal(hook.browser.listenerCount(), 0);
+});
+
+test("the source-only desktop does not contact the release updater", async (t) => {
+  const hook = hookHarness(t, { policyMode: "manual_source" });
+  await hook.controller.checkForUpdate();
+  hook.browser.fireTimeouts(STARTUP_DELAY_MS);
+  hook.browser.fireIntervals(PERIODIC_INTERVAL_MS);
+  await settle();
+  assert.equal(hook.checks(), 0);
+  assert.equal(hook.backendUpdates(), 0);
+  await hook.controller.installUpdate();
+  assert.equal(hook.backendUpdates(), 0);
 });

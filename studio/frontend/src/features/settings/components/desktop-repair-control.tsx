@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useTauriRepairController } from "@/hooks/tauri-repair-context";
+import { useTauriUpdateController } from "@/hooks/tauri-update-context";
 import { useSystemInfo } from "@/hooks/use-system";
 import { useT } from "@/i18n";
 import { type ReactElement, useState } from "react";
@@ -21,10 +22,11 @@ import { SettingsRow } from "./settings-row";
 export function DesktopRepairControl(): ReactElement | null {
   const t = useT();
   const repair = useTauriRepairController();
+  const sourceOnly = useTauriUpdateController()?.updatePolicyMode === "manual_source";
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const canRepair = repair !== null && !repair.isExternalServer;
+  const canRepair = repair !== null && !repair.isExternalServer && !sourceOnly;
   const system = useSystemInfo({ enabled: canRepair });
-  if (!repair || repair.isExternalServer) return null;
+  if (!repair || repair.isExternalServer || sourceOnly) return null;
   const recommended = repairRecommendationText(system.repair_recommendation, t);
 
   return (

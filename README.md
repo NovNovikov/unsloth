@@ -313,46 +313,60 @@ Read our [guide](https://unsloth.ai/docs/get-started/fine-tuning-llms-guide). Ad
 ## 📥 Advanced Installation
 The below advanced instructions are for Unsloth Studio. For Unsloth Core advanced installation, [view our docs](https://unsloth.ai/docs/get-started/install/pip-install#advanced-pip-installation).
 
-#### Developer / Nightly / Experimental installs: macOS, Linux, WSL:
-The developer install builds from the `main` branch, which is the latest (nightly) source.
+#### NovNovikov Studio source install (macOS, Linux, WSL):
+This fork is installed from its own `main` branch, not from the official PyPI
+package or signed desktop release. Use the local Studio installer. It builds
+the web frontend and installs the Python backend from this checkout.
+
 ```bash
-git clone https://github.com/unslothai/unsloth
+git clone --branch main https://github.com/NovNovikov/unsloth.git
 cd unsloth
 ./install.sh --local
 unsloth studio -p 8888
 ```
-To install into an isolated location, set `UNSLOTH_STUDIO_HOME`:
+For an isolated install, keep the same `UNSLOTH_STUDIO_HOME` on install, update and launch.
+To update, stop Studio, then from the same source checkout:
+
 ```bash
-UNSLOTH_STUDIO_HOME="$PWD/.studio" ./install.sh --local
-UNSLOTH_STUDIO_HOME="$PWD/.studio" unsloth studio -p 8888
-```
-Then to update:
-```bash
-cd unsloth && git pull
-./install.sh --local
+python3 ./update_fork.py
 unsloth studio -p 8888
 ```
 
-#### Developer / Nightly / Experimental installs: Windows PowerShell:
-The developer install builds from the `main` branch, which is the latest (nightly) source.
+#### NovNovikov Studio source install (Windows PowerShell):
 ```powershell
-git clone https://github.com/unslothai/unsloth.git
+git clone --branch main https://github.com/NovNovikov/unsloth.git
 cd unsloth
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 .\install.ps1 --local
 unsloth studio -p 8888
 ```
-To install into an isolated location, set `UNSLOTH_STUDIO_HOME`:
+
+For an isolated install, set `$env:UNSLOTH_STUDIO_HOME="$PWD\.studio"`
+before installing, updating or launching. To update, stop Studio, open the
+same source checkout in PowerShell, and run:
+
 ```powershell
-$env:UNSLOTH_STUDIO_HOME="$PWD\.studio"; .\install.ps1 --local
-$env:UNSLOTH_STUDIO_HOME="$PWD\.studio"; unsloth studio -p 8888
-```
-Then to update:
-```powershell
-cd unsloth; git pull
-.\install.ps1 --local
+py -3 .\update_fork.py
 unsloth studio -p 8888
 ```
+
+The updater checks that `origin` is this fork, the checked-out branch is
+`main`, and the tree is clean. It fetches the fork's actual `main`, permits
+only a fast-forward, refuses diverged or locally modified trees, then reruns
+the local installer. Pass normal installer flags after `update_fork.py` as
+needed, e.g. `--with-llama-cpp-dir ...`; it always passes `--local`.
+Git credentials and local engine/model settings are not rewritten. If an
+installation fails, stop Studio and rerun the same updater. Do not run
+`unsloth studio update` without `--local` on this fork: it would reinstall
+the official package. For local repair, rerun `install.ps1 --local` or
+`install.sh --local` from the checkout.
+
+The official prebuilt desktop EXE updater is disabled in this fork's own
+native shell; no unsigned EXE or fake release manifest is used. The existing
+official installed desktop executable is a separate application build and
+does not gain these safeguards simply because this GitHub fork is updated.
+The supported source workflow above launches Studio in your browser and
+rebuilds the source, not a signed desktop EXE.
 
 #### Advanced launch options
 

@@ -578,7 +578,7 @@ function TauriUpdateLayer({
   const hookUpdate = useTauriUpdate(externalServerPort);
   const takesOver =
     externalServerPort !== null &&
-    hookUpdate.updatePolicyMode !== "manual_linux_package";
+    hookUpdate.updatePolicyMode === "in_app";
   const update = useDesktopUpdate({
     ...hookUpdate,
     installUpdate: takesOver

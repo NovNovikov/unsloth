@@ -11,16 +11,16 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ReactElement } from "react";
 import { useId, useState } from "react";
 
-const STUDIO_INSTALL_UNIX_CMD =
-  "curl -fsSL https://unsloth.ai/install.sh | sh";
-const STUDIO_INSTALL_WINDOWS_CMD = "irm https://unsloth.ai/install.ps1 | iex";
-const STUDIO_LOCAL_PULL_CMD = "git pull --ff-only";
+const STUDIO_FORK_CLONE_CMD =
+  "git clone --branch main https://github.com/NovNovikov/unsloth.git";
 const STUDIO_LOCAL_INSTALL_UNIX_CMD = "./install.sh --local";
 const STUDIO_LOCAL_INSTALL_WINDOWS_CMD = ".\\install.ps1 --local";
+const STUDIO_FORK_UPDATE_WINDOWS_CMD = "py -3 .\\update_fork.py";
+const STUDIO_FORK_UPDATE_UNIX_CMD = "python3 ./update_fork.py";
+const STUDIO_FORK_DOCS = "https://github.com/NovNovikov/unsloth#-advanced-installation";
 const STUDIO_DOCKER_UPDATE_CMD =
   "docker exec <container> unsloth-studio-update";
 
@@ -93,24 +93,6 @@ export type DockerInstall = {
   modelVolumes?: string[];
 };
 type UpdateInstallSourceState = UpdateInstallSource | "loading";
-
-function isLocalInstallSource(
-  installSource?: UpdateInstallSourceState | null,
-): boolean {
-  return Boolean(
-    installSource &&
-      installSource !== "pypi" &&
-      installSource !== "docker" &&
-      installSource !== "unknown" &&
-      installSource !== "loading",
-  );
-}
-
-function isUnknownInstallSource(
-  installSource?: UpdateInstallSourceState | null,
-): boolean {
-  return installSource === "unknown";
-}
 
 function CopyableCommand({
   command,
@@ -268,27 +250,7 @@ export function UpdateStudioInstructions({
   const pillId = useId();
   const [shellOverride, setShellOverride] = useState<UpdateShell | null>(null);
   const shell = shellOverride ?? defaultShell;
-  const prefersReducedMotion = useReducedMotion();
   const windows = shell === "windows";
-  // null means the desktop app, which updates through its built-in updater.
-  const desktopManaged = installSource === null;
-  const localInstallSource = isLocalInstallSource(installSource);
-  const checkoutInstallSource =
-    installSource === "editable" || installSource === "local_repo";
-  const packagedSourceInstall =
-    installSource === "vcs" || installSource === "local_path";
-  const loadingInstallSource = installSource === "loading";
-  const unknownInstallSource = isUnknownInstallSource(installSource);
-  const fadeTransition = prefersReducedMotion
-    ? { duration: 0 }
-    : { duration: 0.16, ease: [0.165, 0.84, 0.44, 1] as const };
-  const fadeInitial = prefersReducedMotion
-    ? { opacity: 1 }
-    : { opacity: 0, y: 2 };
-  const fadeAnimate = { opacity: 1, y: 0 };
-  const fadeExit = prefersReducedMotion
-    ? { opacity: 1 }
-    : { opacity: 0, y: -2 };
 
   if (installSource === "docker" && docker) {
     const modelsLost = Boolean(docker.modelVolumes?.length);
@@ -359,30 +321,11 @@ export function UpdateStudioInstructions({
     );
   }
 
-  if (desktopManaged) {
-    return (
-      <div className={cn("flex flex-col gap-3", className)}>
-        {showTitle ? (
-          <p className="shrink-0 whitespace-nowrap text-sm font-semibold font-heading">
-            {t("settings.about.update.title")}
-          </p>
-        ) : null}
-        {/* Updating lives only in General. */}
-        <UpdateDocsLinks />
-      </div>
-    );
-  }
-
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <div
-        className={cn(
-          "flex items-center gap-3",
-          showTitle ? "justify-between" : "justify-start",
-        )}
-      >
+      <div className="flex items-center justify-between gap-3">
         {showTitle ? (
-          <p className="shrink-0 whitespace-nowrap text-sm font-semibold font-heading">
+          <p className="text-sm font-semibold font-heading">
             {t("settings.about.update.title")}
           </p>
         ) : null}
@@ -401,149 +344,28 @@ export function UpdateStudioInstructions({
           />
         </div>
       </div>
-      {loadingInstallSource ? (
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          {t("settings.about.update.checkingInstall")}
-        </p>
-      ) : (
-        <>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {t("settings.about.update.installIntro")}
-          </p>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={`install-${shell}`}
-              initial={fadeInitial}
-              animate={fadeAnimate}
-              exit={fadeExit}
-              transition={fadeTransition}
-            >
-              <CopyableCommand
-                command={
-                  windows ? STUDIO_INSTALL_WINDOWS_CMD : STUDIO_INSTALL_UNIX_CMD
-                }
-                copyLabel={
-                  windows
-                    ? t("settings.about.update.installCommandWindows")
-                    : t("settings.about.update.installCommandUnix")
-                }
-              />
-            </motion.div>
-          </AnimatePresence>
-        </>
-      )}
-      {loadingInstallSource ? null : localInstallSource ? (
-        <>
-          <p className="text-xs font-semibold text-foreground">
-            {t("settings.about.update.localUpdateHeading")}
-          </p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {t("settings.about.update.localInstallDetected")}
-          </p>
-          {checkoutInstallSource ? (
-            <>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t("settings.about.update.pullThenUpdate")}
-              </p>
-              <CopyableCommand
-                command={STUDIO_LOCAL_PULL_CMD}
-                copyLabel={t("settings.about.update.gitPullCommand")}
-              />
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={`local-installer-${shell}`}
-                  initial={fadeInitial}
-                  animate={fadeAnimate}
-                  exit={fadeExit}
-                  transition={fadeTransition}
-                >
-                  <CopyableCommand
-                    command={
-                      windows
-                        ? STUDIO_LOCAL_INSTALL_WINDOWS_CMD
-                        : STUDIO_LOCAL_INSTALL_UNIX_CMD
-                    }
-                    copyLabel={t("settings.about.update.localInstallerCommand")}
-                  />
-                </motion.div>
-              </AnimatePresence>
-            </>
-          ) : null}
-          {packagedSourceInstall ? (
-            <>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t("settings.about.update.sourceInstallDetected")}
-              </p>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t("settings.about.update.repoCheckoutFallback")}
-              </p>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={`source-installer-${shell}`}
-                  initial={fadeInitial}
-                  animate={fadeAnimate}
-                  exit={fadeExit}
-                  transition={fadeTransition}
-                >
-                  <CopyableCommand
-                    command={
-                      windows
-                        ? STUDIO_LOCAL_INSTALL_WINDOWS_CMD
-                        : STUDIO_LOCAL_INSTALL_UNIX_CMD
-                    }
-                    copyLabel={t("settings.about.update.localInstallerCommand")}
-                  />
-                </motion.div>
-              </AnimatePresence>
-            </>
-          ) : null}
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {t("settings.about.update.restartAfterUpdate")}
-          </p>
-          <UpdateDocsLinks />
-        </>
-      ) : unknownInstallSource ? (
-        <>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {t("settings.about.update.unknownInstall")}
-          </p>
-          <p className="text-xs font-semibold text-foreground">
-            {t("settings.about.update.localUpdateHeading")}
-          </p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {t("settings.about.update.localCheckout")}
-          </p>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={`local-installer-${shell}`}
-              initial={fadeInitial}
-              animate={fadeAnimate}
-              exit={fadeExit}
-              transition={fadeTransition}
-            >
-              <CopyableCommand
-                command={
-                  windows
-                    ? STUDIO_LOCAL_INSTALL_WINDOWS_CMD
-                    : STUDIO_LOCAL_INSTALL_UNIX_CMD
-                }
-                copyLabel={t("settings.about.update.localInstallerCommand")}
-              />
-            </motion.div>
-          </AnimatePresence>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {t("settings.about.update.restartAfterUpdate")}
-          </p>
-          <UpdateDocsLinks />
-        </>
-      ) : (
-        <>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            {t("settings.about.update.restartAfterUpdate")}
-          </p>
-          <UpdateDocsLinks />
-        </>
-      )}
+      <p className="text-xs font-semibold">NovNovikov/unsloth · main</p>
+      <p className="text-xs text-muted-foreground leading-relaxed">
+        Первичная установка из исходников (если репозитория ещё нет):
+      </p>
+      <CopyableCommand command={STUDIO_FORK_CLONE_CMD} copyLabel="Git clone" />
+      <CopyableCommand command="cd unsloth" copyLabel="Checkout" />
+      <CopyableCommand
+        command={windows ? STUDIO_LOCAL_INSTALL_WINDOWS_CMD : STUDIO_LOCAL_INSTALL_UNIX_CMD}
+        copyLabel={t("settings.about.update.localInstallerCommand")}
+      />
+      <p className="text-xs text-muted-foreground leading-relaxed">
+        Обновление: остановите Studio и выполните в этом репозитории. Скрипт проверит чистоту main,
+        обновит её из форка и заново выполнит локальную установку.
+      </p>
+      <CopyableCommand
+        command={windows ? STUDIO_FORK_UPDATE_WINDOWS_CMD : STUDIO_FORK_UPDATE_UNIX_CMD}
+        copyLabel={t("settings.about.update.localInstallerCommand")}
+      />
+      <p className="text-xs text-muted-foreground leading-relaxed">
+        {t("settings.about.update.restartAfterUpdate")}
+      </p>
+      <DocsLink href={STUDIO_FORK_DOCS} label="NovNovikov/unsloth README" />
     </div>
   );
 }

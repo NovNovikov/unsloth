@@ -481,7 +481,7 @@ test("the update layer routes an attached install to the takeover and continues 
   const provider = readSrc("app/provider.tsx");
   assert.match(
     provider,
-    /const takesOver =\s*externalServerPort !== null &&\s*hookUpdate\.updatePolicyMode !== "manual_linux_package";[\s\S]*installUpdate: takesOver\s*\?\s*stopAttachedServerAndUpdate\s*:\s*hookUpdate\.installUpdate/,
+    /const takesOver =\s*externalServerPort !== null &&\s*hookUpdate\.updatePolicyMode === "in_app";[\s\S]*installUpdate: takesOver\s*\?\s*stopAttachedServerAndUpdate\s*:\s*hookUpdate\.installUpdate/,
   );
   // A missing offer drops the intent rather than installing a later one unasked.
   assert.match(

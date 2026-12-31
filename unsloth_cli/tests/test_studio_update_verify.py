@@ -434,8 +434,10 @@ def test_the_verify_help_does_not_promise_an_import_check():
     assert "files" in help_text
 
 
-def _run_update(monkeypatch, argv, verified):
+def _run_update(monkeypatch, argv, verified, *, source_only=False):
     studio = _studio()
+    # Exercise the unchanged stock update verification path in isolation.
+    monkeypatch.setattr(studio, "SOURCE_ONLY", source_only)
 
     class _NoopLauncherUpdate:
         def __enter__(self):
@@ -794,3 +796,30 @@ def test_only_the_managed_launcher_loses_its_size_check(site):
     )
     found = _deps().damaged_installed_files()
     assert len(found) == 1 and "Scripts/hf.exe is 20 bytes, expected 47104" in found[0]
+
+def test_fork_update_refuses_pypi_even_without_verify(monkeypatch):
+    studio = _studio()
+    monkeypatch.setattr(studio, "_ensure_studio_env_exported", lambda: None)
+    monkeypatch.setattr(studio, "_run_setup_script", lambda **kwargs: pytest.fail("PyPI setup ran"))
+    result = CliRunner().invoke(studio.studio_app, ["update", "--no-verify"])
+    assert result.exit_code == 2
+    assert "NovNovikov/unsloth" in result.output
+    assert "update_fork.py" in result.output
+
+
+def test_fork_setup_refuses_malformed_local_handoff(monkeypatch, tmp_path):
+    studio = _studio()
+    monkeypatch.setenv("STUDIO_LOCAL_INSTALL", "1")
+    monkeypatch.setenv("STUDIO_LOCAL_REPO", str(tmp_path))
+    monkeypatch.setattr(studio, "_run_setup_script", lambda **kwargs: pytest.fail("unsafe setup ran"))
+    result = CliRunner().invoke(studio.studio_app, ["setup"])
+    assert result.exit_code == 2
+    assert "NovNovikov/unsloth" in result.output
+
+
+def test_fork_update_local_accepts_actual_source_checkout(monkeypatch):
+    studio = _studio()
+    root = Path(studio.__file__).resolve().parents[2]
+    monkeypatch.setenv("STUDIO_LOCAL_REPO", str(root))
+    result = _run_update(monkeypatch, ["--local"], [], source_only=True)
+    assert result.exit_code == 0, result.output

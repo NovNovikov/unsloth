@@ -1903,6 +1903,15 @@ function Install-UnslothStudio {
         $env:UNSLOTH_VERBOSE = '1'
     }
 
+    # A direct installer run from this fork must never silently reinstall PyPI.
+    if (-not $StudioLocalInstall -and $PackageName -eq "unsloth" -and $PSCommandPath) {
+        $ForkMarker = Join-Path (Split-Path -Parent $PSCommandPath) 'studio\fork_source.py'
+        if (Test-Path -LiteralPath $ForkMarker -PathType Leaf) {
+            Write-StudioLine "[ERROR] NovNovikov Studio is source-only. Run install.ps1 --local from its checkout." -ForegroundColor Red
+            return (Exit-InstallFailure "Use the fork's local installer.")
+        }
+    }
+
     if ($StudioLocalInstall) {
         $RepoRoot = (Resolve-Path (Split-Path -Parent $PSCommandPath)).Path
         if (-not (Test-Path (Join-Path $RepoRoot "pyproject.toml"))) {

@@ -48,9 +48,9 @@ export function canUpgradeForVideo(
 
 // The web app runs from the environment it would replace, so its dialog shows this command instead of a button.
 // UNSLOTH_TORCH_UPGRADE: without it an existing install keeps the PyTorch line it was made with.
-const FULL_INSTALL_UNIX = "curl -fsSL https://unsloth.ai/install.sh | UNSLOTH_TORCH_UPGRADE=1 sh";
+const FULL_INSTALL_UNIX = "UNSLOTH_TORCH_UPGRADE=1 ./install.sh --local";
 const FULL_INSTALL_WINDOWS =
-  "$env:UNSLOTH_TORCH_UPGRADE='1'; irm https://unsloth.ai/install.ps1 | iex";
+  "$env:UNSLOTH_TORCH_UPGRADE='1'; .\\install.ps1 --local";
 
 export function fullInstallCommand(deviceType: string): string {
   return deviceType === "windows" ? FULL_INSTALL_WINDOWS : FULL_INSTALL_UNIX;

@@ -2,6 +2,7 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { Button } from "@/components/ui/button";
+import { useTauriUpdateController } from "@/hooks/tauri-update-context";
 import {
   Dialog,
   DialogContent,
@@ -102,10 +103,11 @@ export function FullInstallDialog({
 export function DesktopInstallTypeControl(): ReactElement | null {
   const t = useT();
   const controller = useFullInstallUpgrade();
+  const sourceOnly = useTauriUpdateController()?.updatePolicyMode === "manual_source";
   const cpuTraining = usePlatformStore((s) => s.cpuTraining);
   const servesMlx = useServesMlx();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  if (!controller) return null;
+  if (!controller || sourceOnly) return null;
 
   return (
     <>

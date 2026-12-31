@@ -209,12 +209,17 @@ test("a data folder with a space in its name stays one argument", () => {
 
 test("a real source checkout still pulls and reruns the local installer", () => {
   const shown = commands({ installSource: "editable" });
-  assert.ok(shown.includes("git pull --ff-only"));
+  assert.ok(shown.includes("python3 ./update_fork.py"));
   assert.ok(shown.includes("./install.sh --local"));
   assert.ok(!shown.some((c) => c.startsWith("docker")));
 });
 
-test("a PyPI install keeps the installer command", () => {
-  const shown = commands({ installSource: "pypi" });
-  assert.deepEqual(shown, ["curl -fsSL https://unsloth.ai/install.sh | sh"]);
+test("a packaged fork offers only source install and update", () => {
+  const shown = commands({ installSource: "pypi", defaultShell: "windows" });
+  assert.deepEqual(shown, [
+    "git clone --branch main https://github.com/NovNovikov/unsloth.git",
+    "cd unsloth",
+    ".\\install.ps1 --local",
+    "py -3 .\\update_fork.py",
+  ]);
 });

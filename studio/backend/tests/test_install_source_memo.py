@@ -198,6 +198,7 @@ def test_distribution_without_a_path_is_not_memoized(install, monkeypatch, scans
 
 
 def test_env_overrides_are_read_per_call_after_a_memo_hit(install, monkeypatch):
+    monkeypatch.setattr(update_status, "SOURCE_ONLY", False)
     monkeypatch.delenv(update_status.DISABLE_ENV_VAR, raising = False)
     monkeypatch.delenv(update_status.FAKE_UPDATE_ENV_VAR, raising = False)
     assert update_status.get_studio_update_status("dev")["reason"] == "dev_build"
@@ -216,3 +217,13 @@ def test_env_overrides_are_read_per_call_after_a_memo_hit(install, monkeypatch):
     monkeypatch.delenv(update_status.FAKE_UPDATE_ENV_VAR)
     assert update_status.get_studio_update_status("dev")["reason"] == "dev_build"
     assert update_status.get_studio_install_source_status("dev")["install_source"] == "pypi"
+
+def test_fork_never_offers_pypi_update_even_for_packaged_copy(monkeypatch):
+    monkeypatch.setattr(update_status, "detect_install_source", lambda: "pypi")
+    monkeypatch.setattr(update_status, "get_latest_pypi_version", lambda: pytest.fail("PyPI queried"))
+    monkeypatch.delenv(update_status.DISABLE_ENV_VAR, raising=False)
+    monkeypatch.setenv(update_status.FAKE_UPDATE_ENV_VAR, "9999.1.1")
+    status = update_status.get_studio_update_status("2026.1.1")
+    assert status["reason"] == "local_source"
+    assert not status["update_available"]
+    assert not status["can_show_web_notification"]

@@ -21,6 +21,7 @@ from typing import Any
 from packaging.version import InvalidVersion, Version
 
 from utils.docker_data import lost_with_container, volume_is_mounted
+from studio.fork_source import SOURCE_ONLY
 
 PACKAGE_NAME = "unsloth"
 PYPI_JSON_URL = "https://pypi.org/pypi/unsloth/json"
@@ -244,7 +245,7 @@ def get_studio_update_status(current_version: str) -> dict[str, Any]:
 
     # Dev-only: fakes a version so the PyPI-only popup can be reviewed from a checkout.
     forced_version = os.environ.get(FAKE_UPDATE_ENV_VAR, "").strip()
-    if forced_version and not disabled and _is_version(forced_version):
+    if not SOURCE_ONLY and forced_version and not disabled and _is_version(forced_version):
         return _status_response(
             current_version = current_version,
             latest_version = forced_version,
@@ -261,7 +262,7 @@ def get_studio_update_status(current_version: str) -> dict[str, Any]:
             reason = "disabled",
         )
 
-    if install_source in LOCAL_INSTALL_SOURCES:
+    if SOURCE_ONLY or install_source in LOCAL_INSTALL_SOURCES:
         return _status_response(
             current_version = current_version,
             latest_version = None,

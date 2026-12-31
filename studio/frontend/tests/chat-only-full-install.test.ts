@@ -157,12 +157,12 @@ test("the desktop app leaves PyTorch out unless it is ticked, and a Mac keeps it
 test("the web app shows the command of its own system, which also picks the newest PyTorch", async () => {
   assert.equal(
     fullInstallCommand("linux"),
-    "curl -fsSL https://unsloth.ai/install.sh | UNSLOTH_TORCH_UPGRADE=1 sh",
+    "UNSLOTH_TORCH_UPGRADE=1 ./install.sh --local",
   );
   assert.equal(fullInstallCommand("mac"), fullInstallCommand("linux"));
   assert.equal(
     fullInstallCommand("windows"),
-    "$env:UNSLOTH_TORCH_UPGRADE='1'; irm https://unsloth.ai/install.ps1 | iex",
+    "$env:UNSLOTH_TORCH_UPGRADE='1'; .\\install.ps1 --local",
   );
   const dialog = await readSrcAsync("features/settings/components/full-install-dialog.tsx");
   assert.match(dialog, /\{!isTauri && \([\s\S]*?<CommandBlock command=\{fullInstallCommand\(deviceType\)\} \/>/);

@@ -35,6 +35,7 @@ from unsloth_cli import _studio_deps, _studio_runtime_gate, _studio_stage
 from unsloth_cli._argv import _expand_attached_np_short as _expand_attached_np_short
 from unsloth_cli._inference import SpeculativeType
 from unsloth_cli.commands import _password_prompt
+from studio.fork_source import SOURCE_ONLY, SOURCE_UPDATE_HELP
 from studio.backend.utils.code_integrity import smart_app_control_is_on
 from studio.backend.utils.pid_records import (
     RecordedStart,
@@ -4372,6 +4373,16 @@ def setup(
     ),
 ):
     """Run Unsloth setup (called by install.ps1 / install.sh)."""
+    if SOURCE_ONLY:
+        local_repo = (os.environ.get("STUDIO_LOCAL_REPO") or "").strip()
+        if (
+            os.environ.get("STUDIO_LOCAL_INSTALL") not in {"1", "true"}
+            or not local_repo
+            or not (Path(local_repo) / "studio" / "fork_source.py").is_file()
+            or not (Path(local_repo) / "pyproject.toml").is_file()
+        ):
+            typer.echo(SOURCE_UPDATE_HELP, err = True)
+            raise typer.Exit(2)
     runtime_gate_handoff = _studio_runtime_gate.consume_runtime_gate_handoff()
     with _studio_runtime_launch_guard(inherited = runtime_gate_handoff):
         _studio_runtime_gate.ensure_managed_environment_is_idle(STUDIO_HOME)
@@ -4533,6 +4544,9 @@ def update(
     if stage is True:
         _refuse_staged_update()
         return
+    if SOURCE_ONLY and package == "unsloth" and not local:
+        typer.echo(SOURCE_UPDATE_HELP, err = True)
+        raise typer.Exit(2)
     staging = _studio_stage.is_staging()
     if not (local or staging or package != "unsloth") and _DOCKER_IMAGE_FILE.is_file():
         _update_docker_image_install()
@@ -4567,8 +4581,14 @@ def update(
                     "    STUDIO_LOCAL_REPO=/path/to/unsloth unsloth studio update --local",
                     err = True,
                 )
-            typer.echo("  Or update from PyPI:", err = True)
-            typer.echo("    unsloth studio update", err = True)
+            if not SOURCE_ONLY:
+                typer.echo("  Or update from PyPI:", err = True)
+                typer.echo("    unsloth studio update", err = True)
+            else:
+                typer.echo(SOURCE_UPDATE_HELP, err = True)
+            raise typer.Exit(2)
+        if SOURCE_ONLY and package == "unsloth" and not (repo_root / "studio" / "fork_source.py").is_file():
+            typer.echo(SOURCE_UPDATE_HELP, err = True)
             raise typer.Exit(2)
         os.environ["STUDIO_LOCAL_REPO"] = str(repo_root)
     else:
